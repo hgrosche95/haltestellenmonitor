@@ -111,6 +111,30 @@ export const UMBRELLA_THRESHOLD = 50;
 /** Kalender: wie viele Tage voraus anzeigen (1 = heute + morgen) */
 export const CALENDAR_DAYS_AHEAD = 1;
 
+/**
+ * Nachtmodus: Bildschirm schwarz ab `start` bis zur Weckzeit des jeweiligen
+ * Morgens (Mo–Fr `wakeWeekday`, Sa/So `wakeWeekend`). Antippen zeigt die
+ * Anzeige für `tapWakeMs` an. `tapsToWake`: 1 = einfacher Tipp, 2 = Doppeltipp.
+ */
+export const SLEEP = {
+  enabled: true,
+  start: "20:00",
+  wakeWeekday: "06:30",
+  wakeWeekend: "08:00",
+  tapWakeMs: 60_000,
+  tapsToWake: 1 as 1 | 2,
+};
+
+/** Ist gerade Nachtmodus? (Uhrzeit Europe/Berlin) */
+export function isSleepTime(now: Date, sleep = SLEEP): boolean {
+  if (!sleep.enabled) return false;
+  const hhmm = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TIMEZONE });
+  if (hhmm >= sleep.start) return true;
+  const weekday = now.toLocaleDateString("en-US", { weekday: "short", timeZone: TIMEZONE });
+  const wake = weekday === "Sat" || weekday === "Sun" ? sleep.wakeWeekend : sleep.wakeWeekday;
+  return hhmm < wake;
+}
+
 /** Nach wie vielen ms die erweiterte Ansicht automatisch zurückspringt */
 export const EXTENDED_VIEW_TIMEOUT = 90_000;
 

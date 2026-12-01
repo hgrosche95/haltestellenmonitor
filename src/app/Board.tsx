@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isSleepTime, type SLEEP } from "@/config";
 import type {
   CalendarEvent,
   CalendarResponse,
@@ -16,15 +17,17 @@ interface Props {
   refresh: { departures: number; weather: number; calendar: number };
   umbrellaThreshold: number;
   extendedTimeout: number;
+  sleep: typeof SLEEP;
   mock: boolean;
 }
 
 /** Holt JSON periodisch; behält bei Fehlern die letzten guten Daten. */
-function usePoll<T>(url: string, intervalMs: number) {
+function usePoll<T>(url: string, intervalMs: number, enabled = true) {
   const [data, setData] = useState<T | null>(null);
   const [lastOk, setLastOk] = useState<number>(0);
 
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     const load = async () => {
       try {
@@ -45,7 +48,7 @@ function usePoll<T>(url: string, intervalMs: number) {
       alive = false;
       clearInterval(id);
     };
-  }, [url, intervalMs]);
+  }, [url, intervalMs, enabled]);
 
   return { data, lastOk };
 }
@@ -59,9 +62,24 @@ function useNow(stepMs = 1000) {
   return now;
 }
 
-export function Board({ refresh, umbrellaThreshold, extendedTimeout, mock }: Props) {
+export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock }: Props) {
   const now = useNow(1000);
   const [extendedView, setExtendedView] = useState(false);
+
+  // ---- Nachtmodus ----
+  const [wokenUntil, setWokenUntil] = useState(0);
+  const sleepTime = isSleepTime(new Date(now), sleep);
+  const asleep = sleepTime && now >= wokenUntil;
+  const taps = useRef<number[]>([]);
+  const onSleepTap = () => {
+    const t = Date.now();
+    taps.current = [...taps.current.filter((x) => t - x < 450), t];
+    if (taps.current.length >= sleep.tapsToWake) {
+      taps.current = [];
+      setWokenUntil(t + sleep.tapWakeMs);
+    }
+  };
+  useFullyScreen(asleep);
 
   // erweiterte Ansicht springt nach einer Weile automatisch zurück
   useEffect(() => {
@@ -69,9 +87,10 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, mock }: Pro
     const id = setTimeout(() => setExtendedView(false), extendedTimeout);
     return () => clearTimeout(id);
   }, [extendedView, extendedTimeout]);
-  const deps = usePoll<DeparturesResponse>("/api/departures", refresh.departures);
-  const weather = usePoll<WeatherResponse>("/api/weather", refresh.weather);
-  const cal = usePoll<CalendarResponse>("/api/calendar", refresh.calendar);
+  // im Nachtmodus keine Abfragen; beim Aufwecken wird sofort neu geladen
+  const deps = usePoll<DeparturesResponse>("/api/departures", refresh.departures, !asleep);
+  const weather = usePoll<WeatherResponse>("/api/weather", refresh.weather, !asleep);
+  const cal = usePoll<CalendarResponse>("/api/calendar", refresh.calendar, !asleep);
 
   // Seite alle 6 h neu laden (gegen Speicherlecks / für neue Deployments)
   useEffect(() => {
@@ -123,6 +142,11 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, mock }: Pro
         <CalendarPanel data={cal.data} now={now} />
       </aside>
 
+      {asleep && <div className="sleep-overlay" onClick={onSleepTap} aria-label="Antippen zum Aktivieren" />}
+      {!asleep && sleepTime && (
+        <div className="wake-badge">Nachtmodus · aus in {Math.max(1, Math.ceil((wokenUntil - now) / 1000))} s</div>
+      )}
+
       {notices.length > 0 && (
         <div className="ticker">
           <span className="ticker-inner">{notices.join("   ✦   ")}</span>
@@ -131,6 +155,31 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, mock }: Pro
 
     </main>
   );
+}
+
+/**
+ * Optional: Wenn die Seite im Fully Kiosk Browser läuft und dort das
+ * JavaScript-Interface aktiviert ist, wird die Display-Helligkeit im
+ * Nachtmodus auf 0 gesetzt (sonst bleibt die Hintergrundbeleuchtung an).
+ */
+function useFullyScreen(asleep: boolean) {
+  const saved = useRef<number | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const fully = (window as any).fully;
+    if (!fully?.setScreenBrightness) return;
+    try {
+      if (asleep) {
+        saved.current = Number(fully.getScreenBrightness?.() ?? 128);
+        fully.setScreenBrightness(0);
+      } else if (saved.current !== null) {
+        fully.setScreenBrightness(saved.current);
+        saved.current = null;
+      }
+    } catch {
+      /* Fully-API nicht verfügbar */
+    }
+  }, [asleep]);
 }
 
 /* ---------------- Abfahrten ---------------- */

@@ -566,3 +566,26 @@ body {
 .stops-grid .row-top {
   font-size: 0.62em;
 }
+
+/* ---------- Nachtmodus ---------- */
+
+.sleep-overlay {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  z-index: 100;
+}
+
+.wake-badge {
+  position: fixed;
+  top: calc(var(--u) * 0.6);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: calc(var(--u) * 1.2);
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: calc(var(--u) * 0.3) calc(var(--u) * 1.2);
+  z-index: 50;
+}

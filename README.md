@@ -16,6 +16,7 @@ Digitale Haltestellenanzeige für ein Wand-Tablet: Echtzeit-Abfahrten (VRR/Rhein
 - **Filter** pro Haltestelle: nach Linie (`lines`) und Richtung (`via` = Fahrt hält danach noch an einer dieser Haltestellen).
 - **Standard- und erweiterte Ansicht:** Haltestellen mit `extended: true` erscheinen erst per Button; die Ansicht springt nach 90 s automatisch zurück.
 - **Zeitabhängige Richtung** (`timeRules`): z. B. 701 vor 8 Uhr Richtung Rath, danach Richtung Vennhauser Allee.
+- **Nachtmodus** (`SLEEP` in der Config): ab 20:00 schwarz, Mo–Fr ab 6:30 und Sa/So ab 8:00 wieder an. Antippen zeigt die Anzeige für 60 s (wahlweise Doppeltipp: `tapsToWake: 2`). Im Nachtmodus werden keine Daten abgefragt.
 - **Wetter** über [Open-Meteo](https://open-meteo.com) (kostenlos, kein Key): Temperatur, Regenwahrscheinlichkeit der nächsten 12 h als Balken, Schirm-Hinweis ab 50 %.
 - **Termine** aus einer oder mehreren privaten iCal-Adressen (heute + morgen, inkl. Serienterminen).
 - **Störungsmeldungen** als Laufschrift.
@@ -53,7 +54,8 @@ Google Calendar → Einstellungen → Kalender auswählen → **„Privatadresse
 1. Fully Kiosk Browser installieren (Fire-Tablets: APK von fully-kiosk.com)
 2. Start-URL = deine Deployment-URL
 3. Empfohlen: *Web Content Settings → Enable Fullscreen*, *Device Management → Keep Screen On*, *Screen Off Timer / Schedule* für die Nacht, *Reload on Network Reconnect*
-4. Gegen Akku-Aufblähen: Smarte Steckdose mit Ladezeitplan bzw. Akkuschutz (Samsung) aktivieren
+4. Für echtes Abdunkeln im Nachtmodus: *Advanced Web Settings → Enable JavaScript Interface* aktivieren – dann setzt die App die Display-Helligkeit nachts auf 0 (ohne das bleibt nur ein schwarzes Bild bei eingeschalteter Hintergrundbeleuchtung)
+5. Gegen Akku-Aufblähen: Smarte Steckdose mit Ladezeitplan bzw. Akkuschutz (Samsung) aktivieren
 
 ## Hinweis zur Datenquelle
 
