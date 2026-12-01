@@ -482,3 +482,57 @@ body {
 .status.stale {
   color: var(--late);
 }
+
+/* ---------- Busse ---------- */
+
+.badge.mode-bus {
+  background: var(--led);
+  color: var(--bg);
+  text-shadow: none;
+  border-radius: 999px;
+}
+
+/* ---------- 3–4 Haltestellen: 2×2-Raster ---------- */
+
+.col.stops-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.stops-grid .panel {
+  padding: calc(var(--u) * 1.1) calc(var(--u) * 1.4);
+}
+
+.stops-grid .stop-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(var(--u) * 0.2);
+}
+
+.stops-grid .stop-name {
+  font-size: calc(var(--u) * 2);
+  max-width: 100%;
+}
+
+.stops-grid .stop-sub {
+  font-size: calc(var(--u) * 1.25);
+}
+
+.stops-grid .row {
+  font-size: calc(var(--u) * 3.1);
+  gap: calc(var(--u) * 1.2);
+}
+
+.stops-grid .depart {
+  width: calc(var(--u) * 10.5);
+  padding-left: calc(var(--u) * 1.2);
+}
+
+.stops-grid .depart-label {
+  font-size: calc(var(--u) * 1);
+}
+
+.stops-grid .row-top {
+  font-size: 0.62em;
+}

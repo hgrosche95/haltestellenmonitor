@@ -75,7 +75,7 @@ export function Board({ refresh, umbrellaThreshold, mock }: Props) {
 
   return (
     <main className="screen">
-      <section className="col">
+      <section className={`col${(deps.data?.stops.length ?? 0) > 2 ? " stops-grid" : ""}`}>
         {deps.data
           ? deps.data.stops.map((s) => <StopPanel key={s.label} stop={s} now={now} />)
           : <div className="panel stop"><div className="empty">Lade Abfahrten …</div></div>}
@@ -162,7 +162,7 @@ function DepartureRow({ d, now, walk }: { d: Departure; now: number; walk: numbe
     <div className={`row${d.cancelled ? " cancelled" : ""}`}>
       <span className="row-main">
         <span className="row-top">
-          <span className="badge">{d.line}</span>
+          <span className={`badge mode-${d.mode}`}>{d.line}</span>
           <span className="dest">{d.destination}</span>
         </span>
         <span className={leaveClass}>{leave}</span>

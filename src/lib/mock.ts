@@ -1,3 +1,4 @@
+import { cleanName } from "./efa";
 import type { CalendarResponse, DeparturesResponse, WeatherResponse } from "./types";
 
 /** Beispieldaten für Entwicklung ohne Netz (MOCK_DATA=1) */
@@ -7,7 +8,7 @@ const inMin = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
 function dep(line: string, destination: string, plannedIn: number, delay?: number, cancelled = false) {
   return {
     line,
-    destination,
+    destination: cleanName(destination),
     planned: inMin(plannedIn),
     estimated: delay === undefined ? undefined : inMin(plannedIn + delay),
     delayMinutes: delay,
@@ -25,21 +26,32 @@ export function mockDepartures(): DeparturesResponse {
         label: "Münsterplatz",
         subtitle: "701 über Berliner Allee",
         walkMinutes: 4,
-        departures: [
-          dep("701", "Rath S", 5, 0),
-          dep("701", "Rath S", 13, 2),
-        ],
+        departures: [dep("701", "Vennhauser Allee", 5, 0), dep("701", "Vennhauser Allee", 13, 2)],
         notices: [],
       },
       {
         label: "St. Vinzenz",
-        subtitle: "704 über Hauptbahnhof",
+        subtitle: "704 über Hbf",
         walkMinutes: 6,
-        departures: [
-          dep("704", "Universität Ost", 9, 3),
-          dep("704", "Universität Ost", 22),
-        ],
+        departures: [dep("704", "Universität Ost", 9, 3), dep("704", "Universität Ost", 22)],
         notices: ["Linie 704: Bauarbeiten am Worringer Platz – Haltestelle verlegt"],
+      },
+      {
+        label: "Dreieck",
+        subtitle: "705 / 706 Innenstadt",
+        walkMinutes: 10,
+        departures: [dep("706", "Hamm", 12, 0), dep("705", "Merowingerstraße", 16, 4)],
+        notices: [],
+      },
+      {
+        label: "Münsterstr./Feuerwache",
+        subtitle: "Bus zum Hbf",
+        walkMinutes: 8,
+        departures: [
+          { ...dep("754", "Hauptbahnhof", 11, 1), mode: "bus" },
+          { ...dep("SB55", "Hauptbahnhof", 19), mode: "bus" },
+        ],
+        notices: [],
       },
     ],
   };

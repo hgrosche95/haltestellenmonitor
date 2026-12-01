@@ -46,11 +46,30 @@ export const STOPS: StopConfig[] = [
   },
   {
     label: "St. Vinzenz",
-    subtitle: "704 über Hauptbahnhof",
+    subtitle: "704 über Hbf",
     name: "Düsseldorf St.-Vinzenz-Krankenhaus",
     lines: ["704"],
     via: ["Hauptbahnhof"],
     walkMinutes: 6,
+    maxItems: 2,
+  },
+  {
+    label: "Dreieck",
+    subtitle: "705 / 706 Innenstadt",
+    name: "Düsseldorf Dreieck",
+    lines: ["705", "706"],
+    // Richtung Innenstadt = hält danach noch an Nordstraße/Schadowstraße
+    via: ["Nordstr", "Schadowstr"],
+    walkMinutes: 10,
+    maxItems: 2,
+  },
+  {
+    label: "Münsterstr./Feuerwache",
+    subtitle: "Bus zum Hbf",
+    name: "Düsseldorf Münsterstraße/Feuerwache",
+    lines: ["752", "754", "SB55"],
+    via: ["Hauptbahnhof", "Hbf"],
+    walkMinutes: 8,
     maxItems: 2,
   },
 ];

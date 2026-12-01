@@ -160,8 +160,14 @@ function productToMode(cls: unknown, line: string): string {
   }
 }
 
-function cleanName(name: string): string {
-  return name.replace(/^Düsseldorf[, ]+/i, "").trim();
+/** Kürzt Ziele für die Anzeige, z. B. "Düsseldorf Hauptbahnhof" -> "Hbf" */
+export function cleanName(name: string): string {
+  return name
+    .replace(/^(D-|Düsseldorf[, ]+)/i, "")
+    .replace(/Hauptbahnhof|Hbf\.?/i, "Hbf")
+    .replace(/Universität/i, "Uni")
+    .replace(/straße\b/i, "str.")
+    .trim();
 }
 
 function stripHtml(s: string): string {
