@@ -51,6 +51,10 @@ export interface TimeRule {
   subtitle?: string;
   lines?: string[];
   via?: string[];
+  notVia?: string[];
+  modes?: string[];
+  /** false = in der Standardansicht, true = nur in der erweiterten */
+  extended?: boolean;
 }
 
 export const STOPS: StopConfig[] = [
@@ -75,6 +79,8 @@ export const STOPS: StopConfig[] = [
     via: ["Hauptbahnhof"],
     walkMinutes: 6,
     maxItems: 2,
+    // vor 8 Uhr nur in der erweiterten Ansicht (dafür S-Bahn nach Essen)
+    timeRules: [{ until: "08:00", extended: true }],
   },
   {
     label: "Dreieck",
@@ -103,7 +109,7 @@ export const STOPS: StopConfig[] = [
     name: "Düsseldorf-Derendorf",
     modes: ["sbahn"],
     via: ["Hauptbahnhof", "Hbf"],
-    walkMinutes: 8, // TODO: Fußweg prüfen
+    walkMinutes: 15,
     maxItems: 2,
     extended: true,
   },
@@ -113,9 +119,19 @@ export const STOPS: StopConfig[] = [
     name: "Düsseldorf-Derendorf",
     modes: ["sbahn"],
     notVia: ["Hauptbahnhof", "Hbf"],
-    walkMinutes: 8, // TODO: Fußweg prüfen
+    walkMinutes: 15,
     maxItems: 2,
     extended: true,
+    timeRules: [
+      // morgens: nur Richtung Essen Hbf, dafür in der Standardansicht
+      {
+        until: "08:00",
+        subtitle: "S-Bahn → Essen Hbf",
+        via: ["Essen Hbf", "Essen Hauptbahnhof"],
+        notVia: [],
+        extended: false,
+      },
+    ],
   },
 ];
 

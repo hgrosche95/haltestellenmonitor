@@ -20,75 +20,49 @@ function dep(line: string, destination: string, plannedIn: number, delay?: numbe
 }
 
 export function mockDepartures(): DeparturesResponse {
-  return {
-    updatedAt: new Date().toISOString(),
-    stops: [
-      {
-        label: "Münsterplatz",
-        subtitle: resolveStop(STOPS[0]).subtitle,
-        walkMinutes: 4,
-        maxItems: 2,
-        departures: (() => {
-          const dest = resolveStop(STOPS[0]).via?.includes("Rath") ? "Dome/Am Hülserhof" : "Vennhauser Allee";
-          return [dep("701", dest, 3, 0), dep("701", dest, 5, 0), dep("701", dest, 13, 2), dep("701", dest, 23)];
-        })(),
-        notices: [],
-      },
-      {
-        label: "St. Vinzenz",
-        subtitle: "704 über Hbf",
-        walkMinutes: 6,
-        maxItems: 2,
-        departures: [dep("704", "Universität Ost", 9, 3), dep("704", "Universität Ost", 22), dep("704", "Universität Ost", 32)],
-        notices: ["Linie 704: Bauarbeiten am Worringer Platz – Haltestelle verlegt"],
-      },
-      {
-        label: "Dreieck",
-        subtitle: "705 / 706 Innenstadt",
-        walkMinutes: 10,
-        maxItems: 2,
-        extended: true,
-        departures: [dep("706", "Hamm", 12, 0), dep("705", "Merowingerstraße", 16, 4)],
-        notices: [],
-      },
-      {
-        label: "Münsterstr./Feuerwache",
-        subtitle: "Bus zum Hbf",
-        walkMinutes: 8,
-        maxItems: 2,
-        extended: true,
-        departures: [
-          { ...dep("754", "Hauptbahnhof", 11, 1), mode: "bus" },
-          { ...dep("SB55", "Hauptbahnhof", 19), mode: "bus" },
-        ],
-        notices: [],
-      },
-      {
-        label: "Derendorf S",
-        subtitle: "S-Bahn → Hbf",
-        walkMinutes: 8,
-        maxItems: 2,
-        extended: true,
-        departures: [
-          { ...dep("S6", "Köln-Nippes", 10, 2), mode: "sbahn" },
-          { ...dep("S1", "Solingen Hbf", 18), mode: "sbahn" },
-        ],
-        notices: [],
-      },
-      {
-        label: "Derendorf S",
-        subtitle: "S-Bahn → Norden",
-        walkMinutes: 8,
-        maxItems: 2,
-        extended: true,
-        departures: [
-          { ...dep("S11", "Flughafen Terminal", 12), mode: "sbahn" },
-          { ...dep("S1", "Dortmund Hbf", 17, 5), mode: "sbahn" },
-        ],
-        notices: [],
-      },
-    ],
-  };
+  const sb = (line: string, d: string, m: number, delay?: number) => ({ ...dep(line, d, m, delay), mode: "sbahn" });
+  const bus = (line: string, d: string, m: number, delay?: number) => ({ ...dep(line, d, m, delay), mode: "bus" });
+
+  const stops = STOPS.map((configured) => {
+    const st = resolveStop(configured);
+    let departures;
+    switch (st.subtitle) {
+      case "701 Richtung Rath":
+        departures = [dep("701", "Dome/Am Hülserhof", 3, 0), dep("701", "Dome/Am Hülserhof", 6, 1), dep("701", "Dome/Am Hülserhof", 16)];
+        break;
+      case "701 Richtung Vennhauser Allee":
+        departures = [dep("701", "Vennhauser Allee", 3, 0), dep("701", "Vennhauser Allee", 5, 0), dep("701", "Vennhauser Allee", 13, 2), dep("701", "Vennhauser Allee", 23)];
+        break;
+      case "704 über Hbf":
+        departures = [dep("704", "Universität Ost", 9, 3), dep("704", "Universität Ost", 22), dep("704", "Universität Ost", 32)];
+        break;
+      case "705 / 706 Innenstadt":
+        departures = [dep("706", "Hamm", 12, 0), dep("705", "Merowingerstraße", 16, 4)];
+        break;
+      case "Bus zum Hbf":
+        departures = [bus("754", "Hauptbahnhof", 11, 1), bus("SB55", "Hauptbahnhof", 19)];
+        break;
+      case "S-Bahn → Hbf":
+        departures = [sb("S6", "Köln-Nippes", 17, 2), sb("S1", "Solingen Hbf", 25)];
+        break;
+      case "S-Bahn → Essen Hbf":
+        departures = [sb("S6", "Essen Hbf", 18, 2), sb("S6", "Essen Hbf", 38)];
+        break;
+      default:
+        departures = [sb("S11", "Flughafen Terminal", 19), sb("S1", "Dortmund Hbf", 24, 5)];
+    }
+    return {
+      label: st.label,
+      subtitle: st.subtitle,
+      walkMinutes: st.walkMinutes,
+      maxItems: st.maxItems ?? 2,
+      extended: st.extended,
+      departures,
+      notices: st.subtitle === "704 über Hbf" ? ["Linie 704: Bauarbeiten am Worringer Platz – Haltestelle verlegt"] : [],
+    };
+  });
+
+  return { updatedAt: new Date().toISOString(), stops };
 }
 
 export function mockWeather(): WeatherResponse {
