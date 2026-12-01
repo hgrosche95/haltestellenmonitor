@@ -25,8 +25,11 @@ export interface StopConfig {
   via?: string[];
   /** Fahrten ausblenden, deren Ziel einen dieser Begriffe enthält */
   excludeDestinations?: string[];
-  /** Fahrten ausblenden, die in weniger als X Minuten fahren (Fußweg) */
-  minMinutes?: number;
+  /**
+   * Fußweg zur Haltestelle in Minuten. Daraus wird "Los in X min" berechnet;
+   * Fahrten, die man nicht mehr erreicht, werden ausgeblendet.
+   */
+  walkMinutes?: number;
   /** Maximale Anzahl angezeigter Abfahrten */
   maxItems?: number;
 }
@@ -34,26 +37,21 @@ export interface StopConfig {
 export const STOPS: StopConfig[] = [
   {
     label: "Münsterplatz",
-    subtitle: "Richtung Innenstadt",
+    subtitle: "701 über Berliner Allee",
     name: "Düsseldorf Münsterplatz",
-    via: [
-      "Hauptbahnhof",
-      "Heinrich-Heine-Allee",
-      "Jan-Wellem-Platz",
-      "Schadowstr",
-      "Graf-Adolf-Platz",
-      "Steinstr",
-      "Nordstr",
-    ],
-    maxItems: 5,
+    lines: ["701"],
+    via: ["Berliner Allee"],
+    walkMinutes: 4,
+    maxItems: 2,
   },
   {
-    label: "St. Vinzenz-Krankenhaus",
+    label: "St. Vinzenz",
     subtitle: "704 über Hauptbahnhof",
     name: "Düsseldorf St.-Vinzenz-Krankenhaus",
     lines: ["704"],
     via: ["Hauptbahnhof"],
-    maxItems: 4,
+    walkMinutes: 6,
+    maxItems: 2,
   },
 ];
 

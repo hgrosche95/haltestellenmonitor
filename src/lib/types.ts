@@ -17,6 +17,8 @@ export interface Departure {
 export interface StopBoard {
   label: string;
   subtitle?: string;
+  /** Fußweg zur Haltestelle in Minuten */
+  walkMinutes?: number;
   resolvedName?: string;
   departures: Departure[];
   notices: string[];

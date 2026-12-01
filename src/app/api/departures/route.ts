@@ -20,7 +20,7 @@ export async function GET(req: Request) {
         const raw = await fetchRaw(stop);
         const board = buildBoard(stop, raw);
         if (!debug) return board;
-        const unfiltered = buildBoard({ ...stop, lines: undefined, via: undefined, maxItems: 40 }, raw);
+        const unfiltered = buildBoard({ ...stop, lines: undefined, via: undefined, walkMinutes: 0, maxItems: 40 }, raw);
         return {
           ...board,
           debug: {
@@ -30,7 +30,7 @@ export async function GET(req: Request) {
           },
         };
       } catch (e) {
-        return { label: stop.label, subtitle: stop.subtitle, departures: [], notices: [], error: String((e as Error).message ?? e) };
+        return { label: stop.label, subtitle: stop.subtitle, walkMinutes: stop.walkMinutes, departures: [], notices: [], error: String((e as Error).message ?? e) };
       }
     }),
   );

@@ -55,7 +55,8 @@ export function buildBoard(stop: StopConfig, raw: any): StopBoard {
     .filter((d) => {
       const t = Date.parse(d.estimated ?? d.planned);
       const minutes = (t - now) / 60_000;
-      return minutes >= (stop.minMinutes ?? 0) - 0.5;
+      // nur Fahrten, die man zu Fuß noch erreicht
+      return minutes >= (stop.walkMinutes ?? 0) - 0.5;
     })
     .sort((a, b) => Date.parse(a.estimated ?? a.planned) - Date.parse(b.estimated ?? b.planned))
     .slice(0, stop.maxItems ?? 5);
@@ -63,6 +64,7 @@ export function buildBoard(stop: StopConfig, raw: any): StopBoard {
   return {
     label: stop.label,
     subtitle: stop.subtitle,
+    walkMinutes: stop.walkMinutes,
     resolvedName,
     departures,
     notices: [...notices].slice(0, 3),

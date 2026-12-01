@@ -6,7 +6,8 @@ Digitale Haltestellenanzeige für ein Wand-Tablet: Echtzeit-Abfahrten (VRR/Rhein
 
 ## Features
 
-- **Abfahrten** von beliebig vielen Haltestellen über die EFA-Schnittstelle des VRR, inkl. Verspätung (`+3`), Ausfällen und Countdown. `≈` heißt: keine Echtzeitdaten, nur Fahrplan.
+- **Abfahrten** von beliebig vielen Haltestellen über die EFA-Schnittstelle des VRR, inkl. Verspätung (`+3`), Ausfällen und Countdown.
+- **Fußweg** pro Haltestelle (`walkMinutes`): groß „los in X min“ neben der Abfahrtszeit; Verbindungen, die man nicht mehr schafft, werden ausgeblendet. `≈` heißt: keine Echtzeitdaten, nur Fahrplan.
 - **Filter** pro Haltestelle: nach Linie (`lines`) und Richtung (`via` = Fahrt hält danach noch an einer dieser Haltestellen).
 - **Wetter** über [Open-Meteo](https://open-meteo.com) (kostenlos, kein Key): Temperatur, Regenwahrscheinlichkeit der nächsten 12 h als Balken, Schirm-Hinweis ab 50 %.
 - **Termine** aus einer oder mehreren privaten iCal-Adressen (heute + morgen, inkl. Serienterminen).

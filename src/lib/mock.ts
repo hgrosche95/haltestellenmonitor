@@ -23,24 +23,21 @@ export function mockDepartures(): DeparturesResponse {
     stops: [
       {
         label: "Münsterplatz",
-        subtitle: "Richtung Innenstadt",
+        subtitle: "701 über Berliner Allee",
+        walkMinutes: 4,
         departures: [
-          dep("707", "Hauptbahnhof", 1, 0),
-          dep("701", "Jan-Wellem-Platz", 4, 3),
-          dep("707", "Hauptbahnhof", 11, 0),
-          dep("701", "Jan-Wellem-Platz", 14),
-          dep("707", "Hauptbahnhof", 21, 1),
+          dep("701", "Rath S", 5, 0),
+          dep("701", "Rath S", 13, 2),
         ],
         notices: [],
       },
       {
-        label: "St. Vinzenz-Krankenhaus",
+        label: "St. Vinzenz",
         subtitle: "704 über Hauptbahnhof",
+        walkMinutes: 6,
         departures: [
-          dep("704", "Universität Ost", 6, 5),
-          dep("704", "Universität Ost", 16, 0, true),
-          dep("704", "Universität Ost", 26, 0),
-          dep("704", "Universität Ost", 36),
+          dep("704", "Universität Ost", 9, 3),
+          dep("704", "Universität Ost", 22),
         ],
         notices: ["Linie 704: Bauarbeiten am Worringer Platz – Haltestelle verlegt"],
       },

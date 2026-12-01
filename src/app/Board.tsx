@@ -109,45 +109,73 @@ export function Board({ refresh, umbrellaThreshold, mock }: Props) {
 /* ---------------- Abfahrten ---------------- */
 
 function StopPanel({ stop, now }: { stop: StopBoard; now: number }) {
+  const walk = stop.walkMinutes ?? 0;
   return (
     <div className="panel stop">
       <div className="stop-head">
         <div className="stop-name">{stop.label}</div>
-        {stop.subtitle && <div className="stop-sub">{stop.subtitle}</div>}
+        <div className="stop-sub">
+          {stop.subtitle}
+          {walk > 0 && <span className="walk-info"> · {walk} min Fußweg</span>}
+        </div>
       </div>
       <div className="rows">
         {stop.error && <div className="empty error">Keine Daten: {stop.error}</div>}
         {!stop.error && stop.departures.length === 0 && (
-          <div className="empty">Keine passenden Abfahrten</div>
+          <div className="empty">Keine erreichbare Verbindung</div>
         )}
         {stop.departures.map((d, i) => (
-          <DepartureRow key={`${d.line}-${d.planned}-${i}`} d={d} now={now} />
+          <DepartureRow key={`${d.line}-${d.planned}-${i}`} d={d} now={now} walk={walk} />
         ))}
       </div>
     </div>
   );
 }
 
-function DepartureRow({ d, now }: { d: Departure; now: number }) {
+function DepartureRow({ d, now, walk }: { d: Departure; now: number; walk: number }) {
   const t = Date.parse(d.estimated ?? d.planned);
-  const mins = Math.floor((t - now) / 60_000);
+  const depMins = Math.floor((t - now) / 60_000);
+  const leaveMins = depMins - walk;
 
-  let when: React.ReactNode;
-  if (d.cancelled) when = <span className="cancel-tag">fällt aus</span>;
-  else if (mins <= 0) when = <span className="blink">jetzt</span>;
-  else if (mins < 60) when = <span>{mins} min</span>;
-  else when = <span>{fmtTime(t)}</span>;
+  let leave: React.ReactNode;
+  let leaveClass = "leave";
+  if (d.cancelled) {
+    leave = <span className="cancel-tag">fällt aus</span>;
+  } else if (leaveMins <= 0) {
+    leave = <span className="blink">jetzt los!</span>;
+    leaveClass += " go";
+  } else if (leaveMins <= 2) {
+    leave = <>los in {leaveMins} min</>;
+    leaveClass += " soon";
+  } else if (leaveMins < 60) {
+    leave = <>los in {leaveMins} min</>;
+  } else {
+    leave = <>los {fmtTime(t - walk * 60_000)}</>;
+  }
 
   return (
     <div className={`row${d.cancelled ? " cancelled" : ""}`}>
-      <span><span className="badge">{d.line}</span></span>
-      <span className="dest">{d.destination}</span>
-      <span className="when">
-        {!d.cancelled && d.realtime && d.delayMinutes !== undefined && d.delayMinutes > 0 && (
-          <span className="delay">+{d.delayMinutes}</span>
+      <span className="row-main">
+        <span className="row-top">
+          <span className="badge">{d.line}</span>
+          <span className="dest">{d.destination}</span>
+        </span>
+        <span className={leaveClass}>{leave}</span>
+      </span>
+      <span className="depart">
+        {!d.cancelled && (
+          <>
+            <span className="depart-label">Abfahrt</span>
+            <span className="depart-time">
+              {depMins < 60 ? `${Math.max(depMins, 0)} min` : fmtTime(t)}
+              {d.realtime && d.delayMinutes !== undefined && d.delayMinutes > 0 && (
+                <span className="delay"> +{d.delayMinutes}</span>
+              )}
+              {!d.realtime && <span className="scheduled-mark" title="ohne Echtzeit"> ≈</span>}
+            </span>
+            <span className="depart-clock">{fmtTime(t)}</span>
+          </>
         )}
-        {!d.cancelled && !d.realtime && <span className="scheduled-mark" title="ohne Echtzeit">≈</span>}
-        {when}
       </span>
     </div>
   );
