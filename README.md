@@ -1,0 +1,52 @@
+# Haltestellenmonitor
+
+Digitale Haltestellenanzeige für ein Wand-Tablet: Echtzeit-Abfahrten (VRR/Rheinbahn) mit Verspätungen, Regenwahrscheinlichkeit und Termine aus Google Calendar – im LED-Look.
+
+![Mockup](docs/mockup-tablet.png)
+
+## Features
+
+- **Abfahrten** von beliebig vielen Haltestellen über die EFA-Schnittstelle des VRR, inkl. Verspätung (`+3`), Ausfällen und Countdown. `≈` heißt: keine Echtzeitdaten, nur Fahrplan.
+- **Filter** pro Haltestelle: nach Linie (`lines`) und Richtung (`via` = Fahrt hält danach noch an einer dieser Haltestellen).
+- **Wetter** über [Open-Meteo](https://open-meteo.com) (kostenlos, kein Key): Temperatur, Regenwahrscheinlichkeit der nächsten 12 h als Balken, Schirm-Hinweis ab 50 %.
+- **Termine** aus einer oder mehreren privaten iCal-Adressen (heute + morgen, inkl. Serienterminen).
+- **Störungsmeldungen** als Laufschrift.
+- Robust für Dauerbetrieb: behält bei Netzfehlern die letzten Daten, zeigt „Keine Verbindung seit …“, lädt sich alle 6 h neu.
+
+## Setup
+
+```bash
+npm install
+cp .env.example .env.local   # ICAL_URLS eintragen
+npm run dev                  # http://localhost:3000
+```
+
+Ohne Netz / zum Gestalten: `MOCK_DATA=1 npm run dev` zeigt Beispieldaten.
+
+### Haltestellen einstellen
+
+Alles in [`src/config.ts`](src/config.ts). Zum Prüfen der Filter:
+
+- `GET /api/departures?debug=1` – zeigt zusätzlich die **ungefilterte** Abfahrtsliste und die gefundene Haltestelle
+- `GET /api/stopfinder?q=Düsseldorf Münsterplatz` – liefert Haltestellen-IDs; falls die Namenssuche die falsche Haltestelle trifft, die ID als `stopId` in die Config eintragen
+
+### Google Kalender
+
+Google Calendar → Einstellungen → Kalender auswählen → **„Privatadresse im iCal-Format“** kopieren und als `ICAL_URLS` setzen (mehrere mit Komma). Die Adresse ist wie ein Passwort: nur in `.env.local` bzw. den Vercel-Umgebungsvariablen, nie im Repo.
+
+## Deployment
+
+**Vercel:** Repo importieren, `ICAL_URLS` als Environment Variable setzen, fertig.
+
+**Selbst gehostet (Pi/Server):** `npm run build && npm start` (Port 3000), oder per Docker mit einem Node-22-Image.
+
+## Tablet (Fully Kiosk Browser)
+
+1. Fully Kiosk Browser installieren (Fire-Tablets: APK von fully-kiosk.com)
+2. Start-URL = deine Deployment-URL
+3. Empfohlen: *Web Content Settings → Enable Fullscreen*, *Device Management → Keep Screen On*, *Screen Off Timer / Schedule* für die Nacht, *Reload on Network Reconnect*
+4. Gegen Akku-Aufblähen: Smarte Steckdose mit Ladezeitplan bzw. Akkuschutz (Samsung) aktivieren
+
+## Hinweis zur Datenquelle
+
+Die EFA-Schnittstelle (`efa.vrr.de`) ist öffentlich nutzbar, aber nicht offiziell dokumentiert. Bitte moderat abfragen (Standard: alle 30 s). Feldnamen werden defensiv gelesen; falls sich das Format ändert, ist `src/lib/efa.ts` die einzige Stelle zum Anpassen.

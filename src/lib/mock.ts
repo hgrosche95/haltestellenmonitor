@@ -1,0 +1,88 @@
+import type { CalendarResponse, DeparturesResponse, WeatherResponse } from "./types";
+
+/** Beispieldaten für Entwicklung ohne Netz (MOCK_DATA=1) */
+
+const inMin = (m: number) => new Date(Date.now() + m * 60_000).toISOString();
+
+function dep(line: string, destination: string, plannedIn: number, delay?: number, cancelled = false) {
+  return {
+    line,
+    destination,
+    planned: inMin(plannedIn),
+    estimated: delay === undefined ? undefined : inMin(plannedIn + delay),
+    delayMinutes: delay,
+    realtime: delay !== undefined,
+    cancelled,
+    mode: "tram",
+  };
+}
+
+export function mockDepartures(): DeparturesResponse {
+  return {
+    updatedAt: new Date().toISOString(),
+    stops: [
+      {
+        label: "Münsterplatz",
+        subtitle: "Richtung Innenstadt",
+        departures: [
+          dep("707", "Hauptbahnhof", 1, 0),
+          dep("701", "Jan-Wellem-Platz", 4, 3),
+          dep("707", "Hauptbahnhof", 11, 0),
+          dep("701", "Jan-Wellem-Platz", 14),
+          dep("707", "Hauptbahnhof", 21, 1),
+        ],
+        notices: [],
+      },
+      {
+        label: "St. Vinzenz-Krankenhaus",
+        subtitle: "704 über Hauptbahnhof",
+        departures: [
+          dep("704", "Universität Ost", 6, 5),
+          dep("704", "Universität Ost", 16, 0, true),
+          dep("704", "Universität Ost", 26, 0),
+          dep("704", "Universität Ost", 36),
+        ],
+        notices: ["Linie 704: Bauarbeiten am Worringer Platz – Haltestelle verlegt"],
+      },
+    ],
+  };
+}
+
+export function mockWeather(): WeatherResponse {
+  const probs = [10, 15, 30, 55, 80, 85, 70, 40, 20, 10, 5, 5];
+  const start = new Date();
+  start.setMinutes(0, 0, 0);
+  return {
+    updatedAt: new Date().toISOString(),
+    location: "Düsseldorf",
+    current: { temperature: 4.6, weatherCode: 3, isDay: true },
+    today: { min: 1.8, max: 6.9, rainProbabilityMax: 85 },
+    hourly: probs.map((p, i) => ({
+      time: new Date(start.getTime() + i * 3_600_000).toISOString(),
+      rainProbability: p,
+      precipitation: p > 50 ? +(p / 60).toFixed(1) : 0,
+    })),
+  };
+}
+
+export function mockCalendar(): CalendarResponse {
+  const today = new Date();
+  const at = (dayOffset: number, h: number, m = 0) => {
+    const d = new Date(today);
+    d.setDate(d.getDate() + dayOffset);
+    d.setHours(h, m, 0, 0);
+    return d.toISOString();
+  };
+  return {
+    updatedAt: new Date().toISOString(),
+    configured: true,
+    events: [
+      { title: "Daily Stand-up", start: at(0, 9, 30), end: at(0, 9, 45), allDay: false },
+      { title: "Zahnarzt", start: at(0, 16, 15), end: at(0, 17, 0), allDay: false, location: "Nordstraße" },
+      { title: "Müll: Papiertonne", start: at(1, 0), allDay: true },
+      { title: "Sport", start: at(1, 19), end: at(1, 20, 30), allDay: false },
+    ],
+  };
+}
+
+export const isMock = () => process.env.MOCK_DATA === "1";

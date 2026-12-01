@@ -1,0 +1,323 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type {
+  CalendarEvent,
+  CalendarResponse,
+  Departure,
+  DeparturesResponse,
+  StopBoard,
+  WeatherResponse,
+} from "@/lib/types";
+
+const TZ = "Europe/Berlin";
+
+interface Props {
+  refresh: { departures: number; weather: number; calendar: number };
+  umbrellaThreshold: number;
+  mock: boolean;
+}
+
+/** Holt JSON periodisch; behält bei Fehlern die letzten guten Daten. */
+function usePoll<T>(url: string, intervalMs: number) {
+  const [data, setData] = useState<T | null>(null);
+  const [lastOk, setLastOk] = useState<number>(0);
+
+  useEffect(() => {
+    let alive = true;
+    const load = async () => {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        const json = (await res.json()) as T;
+        if (!alive) return;
+        if (res.ok) {
+          setData(json);
+          setLastOk(Date.now());
+        }
+      } catch {
+        /* Netzwerkfehler: alte Daten behalten */
+      }
+    };
+    load();
+    const id = setInterval(load, intervalMs);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [url, intervalMs]);
+
+  return { data, lastOk };
+}
+
+function useNow(stepMs = 1000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), stepMs);
+    return () => clearInterval(id);
+  }, [stepMs]);
+  return now;
+}
+
+export function Board({ refresh, umbrellaThreshold, mock }: Props) {
+  const now = useNow(1000);
+  const deps = usePoll<DeparturesResponse>("/api/departures", refresh.departures);
+  const weather = usePoll<WeatherResponse>("/api/weather", refresh.weather);
+  const cal = usePoll<CalendarResponse>("/api/calendar", refresh.calendar);
+
+  // Seite alle 6 h neu laden (gegen Speicherlecks / für neue Deployments)
+  useEffect(() => {
+    const id = setTimeout(() => location.reload(), 6 * 3_600_000);
+    return () => clearTimeout(id);
+  }, []);
+
+  const notices = deps.data?.stops.flatMap((s) => s.notices) ?? [];
+  const stale = deps.lastOk > 0 && now - deps.lastOk > refresh.departures * 4;
+
+  return (
+    <main className="screen">
+      <section className="col">
+        {deps.data
+          ? deps.data.stops.map((s) => <StopPanel key={s.label} stop={s} now={now} />)
+          : <div className="panel stop"><div className="empty">Lade Abfahrten …</div></div>}
+      </section>
+
+      <aside className="col">
+        <Clock now={now}>
+          <div className={`status${stale ? " stale" : ""}`}>
+            {mock ? "BEISPIELDATEN · " : ""}
+            {stale
+              ? `Keine Verbindung seit ${fmtTime(deps.lastOk)}`
+              : deps.lastOk
+                ? `Stand ${fmtTime(deps.lastOk)}`
+                : ""}
+          </div>
+        </Clock>
+        <WeatherPanel data={weather.data} threshold={umbrellaThreshold} />
+        <CalendarPanel data={cal.data} now={now} />
+      </aside>
+
+      {notices.length > 0 && (
+        <div className="ticker">
+          <span className="ticker-inner">{notices.join("   ✦   ")}</span>
+        </div>
+      )}
+
+    </main>
+  );
+}
+
+/* ---------------- Abfahrten ---------------- */
+
+function StopPanel({ stop, now }: { stop: StopBoard; now: number }) {
+  return (
+    <div className="panel stop">
+      <div className="stop-head">
+        <div className="stop-name">{stop.label}</div>
+        {stop.subtitle && <div className="stop-sub">{stop.subtitle}</div>}
+      </div>
+      <div className="rows">
+        {stop.error && <div className="empty error">Keine Daten: {stop.error}</div>}
+        {!stop.error && stop.departures.length === 0 && (
+          <div className="empty">Keine passenden Abfahrten</div>
+        )}
+        {stop.departures.map((d, i) => (
+          <DepartureRow key={`${d.line}-${d.planned}-${i}`} d={d} now={now} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DepartureRow({ d, now }: { d: Departure; now: number }) {
+  const t = Date.parse(d.estimated ?? d.planned);
+  const mins = Math.floor((t - now) / 60_000);
+
+  let when: React.ReactNode;
+  if (d.cancelled) when = <span className="cancel-tag">fällt aus</span>;
+  else if (mins <= 0) when = <span className="blink">jetzt</span>;
+  else if (mins < 60) when = <span>{mins} min</span>;
+  else when = <span>{fmtTime(t)}</span>;
+
+  return (
+    <div className={`row${d.cancelled ? " cancelled" : ""}`}>
+      <span><span className="badge">{d.line}</span></span>
+      <span className="dest">{d.destination}</span>
+      <span className="when">
+        {!d.cancelled && d.realtime && d.delayMinutes !== undefined && d.delayMinutes > 0 && (
+          <span className="delay">+{d.delayMinutes}</span>
+        )}
+        {!d.cancelled && !d.realtime && <span className="scheduled-mark" title="ohne Echtzeit">≈</span>}
+        {when}
+      </span>
+    </div>
+  );
+}
+
+/* ---------------- Uhr ---------------- */
+
+function Clock({ now, children }: { now: number; children?: React.ReactNode }) {
+  const d = new Date(now);
+  const weekday = d.toLocaleDateString("de-DE", { weekday: "long", timeZone: TZ });
+  const date = d.toLocaleDateString("de-DE", { day: "numeric", month: "long", timeZone: TZ });
+  return (
+    <div className="panel clock">
+      <div className="clock-time">{fmtTime(now)}</div>
+      <div className="clock-date">
+        <strong>{weekday}</strong>
+        {date}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/* ---------------- Wetter ---------------- */
+
+function WeatherPanel({ data, threshold }: { data: WeatherResponse | null; threshold: number }) {
+  if (!data || data.error || !data.hourly) {
+    return <div className="panel"><div className="empty">{data?.error ? "Wetter nicht verfügbar" : "Lade Wetter …"}</div></div>;
+  }
+  const next = data.hourly.slice(0, 3);
+  const peak = next.reduce((m, h) => Math.max(m, h.rainProbability), 0);
+  const peakAll = data.hourly.reduce((best, h) => (h.rainProbability > best.rainProbability ? h : best), data.hourly[0]);
+  const needUmbrella = peak >= threshold;
+
+  return (
+    <div className="panel">
+      <div className="weather-top">
+        <WeatherIcon code={data.current.weatherCode} isDay={data.current.isDay} />
+        <div>
+          <div className="temp">{Math.round(data.current.temperature)}°</div>
+          <div className="temp-range">
+            {Math.round(data.today.min)}° / {Math.round(data.today.max)}°
+          </div>
+        </div>
+        <div className={`umbrella${needUmbrella ? "" : " dry"}`}>
+          <b>{peak}%</b>
+          {needUmbrella ? "☂ Schirm mitnehmen" : "Regen nächste 3 h"}
+        </div>
+      </div>
+
+      <div className="rain-chart">
+        <div className="rain-label">
+          <span>Regenwahrscheinlichkeit</span>
+          {peakAll && peakAll.rainProbability >= threshold && (
+            <span>max. {peakAll.rainProbability}% um {fmtHour(peakAll.time)} Uhr</span>
+          )}
+        </div>
+        <div className="bars">
+          {data.hourly.map((h) => (
+            <div className="bar" key={h.time} title={`${h.rainProbability}%`}>
+              <div
+                className={`bar-fill${h.rainProbability < threshold ? " low" : ""}`}
+                style={{ height: `${Math.max(3, h.rainProbability)}%` }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="bar-hours">
+          {data.hourly.map((h, i) => (
+            <span key={h.time}>{i % 3 === 0 ? fmtHour(h.time) : ""}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WeatherIcon({ code, isDay }: { code: number; isDay: boolean }) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 3, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const cloud = <path {...common} d="M18 44h28a9 9 0 0 0 0-18 13 13 0 0 0-25-3 10 10 0 0 0-3 21z" />;
+  let extra: React.ReactNode = null;
+  let body: React.ReactNode = cloud;
+
+  if (code === 0 || code === 1) {
+    body = isDay ? (
+      <g {...common}>
+        <circle cx="32" cy="32" r="10" />
+        {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+          <line key={a} x1="32" y1="12" x2="32" y2="16" transform={`rotate(${a} 32 32)`} />
+        ))}
+      </g>
+    ) : (
+      <path {...common} d="M40 14a18 18 0 1 0 10 30A15 15 0 0 1 40 14z" />
+    );
+  } else if (code === 45 || code === 48) {
+    extra = <g {...common}><line x1="14" y1="52" x2="50" y2="52" /><line x1="20" y1="58" x2="44" y2="58" /></g>;
+  } else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+    extra = <g {...common}><line x1="24" y1="50" x2="21" y2="58" /><line x1="33" y1="50" x2="30" y2="58" /><line x1="42" y1="50" x2="39" y2="58" /></g>;
+  } else if ((code >= 71 && code <= 77) || code === 85 || code === 86) {
+    extra = <g fill="currentColor"><circle cx="23" cy="54" r="2.2" /><circle cx="32" cy="57" r="2.2" /><circle cx="41" cy="54" r="2.2" /></g>;
+  } else if (code >= 95) {
+    extra = <path {...common} d="M34 46l-6 8h8l-5 8" />;
+  }
+
+  return (
+    <svg className="weather-icon" viewBox="0 0 64 64" aria-hidden>
+      {body}
+      {extra}
+    </svg>
+  );
+}
+
+/* ---------------- Kalender ---------------- */
+
+function CalendarPanel({ data, now }: { data: CalendarResponse | null; now: number }) {
+  if (data && !data.configured) {
+    return (
+      <div className="panel calendar">
+        <div className="cal-title">Termine</div>
+        <div className="empty">ICAL_URLS nicht gesetzt</div>
+      </div>
+    );
+  }
+  const events = data?.events ?? [];
+  const todayKey = dayKey(now);
+  const groups = new Map<string, CalendarEvent[]>();
+  for (const e of events) {
+    // laufende ganztägige Termine von gestern als "heute" zeigen
+    const startKey = dayKey(Date.parse(e.start));
+    const k = startKey < todayKey ? todayKey : startKey;
+    if (!e.allDay && Date.parse(e.end ?? e.start) < now - 30 * 60_000) continue; // vorbei
+    groups.set(k, [...(groups.get(k) ?? []), e]);
+  }
+
+  return (
+    <div className="panel calendar">
+      <div className="cal-title">Termine</div>
+      {!data && <div className="empty">Lade Termine …</div>}
+      {data && groups.size === 0 && <div className="empty">Heute und morgen frei</div>}
+      {[...groups.entries()].map(([k, list]) => (
+        <div key={k}>
+          <div className="cal-day">{k === todayKey ? "Heute" : "Morgen"}</div>
+          {list.map((e, i) => {
+            const past = !e.allDay && Date.parse(e.end ?? e.start) < now;
+            return (
+              <div className={`cal-event${past ? " past" : ""}`} key={`${e.start}-${i}`}>
+                <span className="cal-time">{e.allDay ? "ganzt." : fmtTime(Date.parse(e.start))}</span>
+                <span>
+                  {e.title}
+                  {e.location && <span className="cal-loc"> · {e.location}</span>}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------- Helfer ---------------- */
+
+function fmtTime(t: number) {
+  return new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+}
+
+function fmtHour(iso: string) {
+  return new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", timeZone: TZ }).replace(/\D+$/, "") ;
+}
+
+function dayKey(t: number) {
+  return new Date(t).toLocaleDateString("en-CA", { timeZone: TZ });
+}

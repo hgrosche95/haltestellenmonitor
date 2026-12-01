@@ -1,0 +1,191 @@
+import { EFA_BASE_URL, type StopConfig } from "@/config";
+import type { Departure, StopBoard } from "./types";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+/**
+ * Abfrage des VRR-Abfahrtsmonitors (EFA, rapidJSON).
+ * Die Schnittstelle ist inoffiziell – Feldnamen werden daher defensiv gelesen.
+ */
+export async function fetchStopBoard(stop: StopConfig): Promise<StopBoard> {
+  const raw = await fetchRaw(stop, 40);
+  return buildBoard(stop, raw);
+}
+
+export async function fetchRaw(stop: StopConfig, limit = 40): Promise<any> {
+  const params = new URLSearchParams({
+    outputFormat: "rapidJSON",
+    coordOutputFormat: "WGS84[dd.ddddd]",
+    language: "de",
+    mode: "direct",
+    type_dm: stop.stopId ? "stop" : "any",
+    name_dm: stop.stopId ?? stop.name,
+    useRealtime: "1",
+    useAllStops: "1",
+    includeCompleteStopSeq: "1",
+    limit: String(limit),
+  });
+  const res = await fetch(`${EFA_BASE_URL}/XML_DM_REQUEST?${params}`, {
+    headers: { Accept: "application/json", "User-Agent": "haltestellenmonitor (private)" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`EFA HTTP ${res.status}`);
+  return res.json();
+}
+
+export function buildBoard(stop: StopConfig, raw: any): StopBoard {
+  const events: any[] = Array.isArray(raw?.stopEvents) ? raw.stopEvents : [];
+  const resolvedName =
+    raw?.locations?.[0]?.disassembledName ?? raw?.locations?.[0]?.name ?? undefined;
+
+  const now = Date.now();
+  const notices = new Set<string>();
+
+  const departures = events
+    .map((ev) => {
+      const dep = toDeparture(ev);
+      return { ev, dep };
+    })
+    .filter(({ ev, dep }) => dep && matchesFilter(stop, ev, dep))
+    .map(({ ev, dep }) => {
+      collectNotices(ev, notices);
+      return dep as Departure;
+    })
+    .filter((d) => {
+      const t = Date.parse(d.estimated ?? d.planned);
+      const minutes = (t - now) / 60_000;
+      return minutes >= (stop.minMinutes ?? 0) - 0.5;
+    })
+    .sort((a, b) => Date.parse(a.estimated ?? a.planned) - Date.parse(b.estimated ?? b.planned))
+    .slice(0, stop.maxItems ?? 5);
+
+  return {
+    label: stop.label,
+    subtitle: stop.subtitle,
+    resolvedName,
+    departures,
+    notices: [...notices].slice(0, 3),
+  };
+}
+
+function toDeparture(ev: any): Departure | null {
+  const planned: string | undefined = ev?.departureTimePlanned ?? ev?.departureTimeBaseTimetable;
+  if (!planned) return null;
+  const estimated: string | undefined = ev?.departureTimeEstimated;
+  const t = ev?.transportation ?? {};
+  const line = String(t.disassembledName ?? t.number ?? t.name ?? "?").trim();
+  const destination = cleanName(t.destination?.name ?? ev?.destination?.name ?? "");
+  const status: string[] = Array.isArray(ev?.realtimeStatus) ? ev.realtimeStatus : [];
+  const cancelled =
+    ev?.isCancelled === true ||
+    status.some((s) => String(s).toUpperCase().includes("CANCEL"));
+  const realtime = Boolean(estimated) || ev?.isRealtimeControlled === true;
+  const delayMinutes = estimated
+    ? Math.round((Date.parse(estimated) - Date.parse(planned)) / 60_000)
+    : undefined;
+  const platform =
+    ev?.location?.properties?.platformName ??
+    ev?.location?.properties?.platform ??
+    ev?.location?.disassembledName ??
+    undefined;
+
+  return {
+    line,
+    destination,
+    platform: platform ? String(platform) : undefined,
+    planned,
+    estimated,
+    delayMinutes,
+    realtime,
+    cancelled,
+    mode: productToMode(t.product?.class, line),
+  };
+}
+
+function matchesFilter(stop: StopConfig, ev: any, dep: Departure): boolean {
+  if (stop.lines?.length && !stop.lines.includes(dep.line)) return false;
+
+  const dest = dep.destination.toLowerCase();
+  if (stop.excludeDestinations?.some((x) => dest.includes(x.toLowerCase()))) return false;
+
+  if (stop.via?.length) {
+    const onward: any[] = Array.isArray(ev?.onwardLocations) ? ev.onwardLocations : [];
+    const names = [
+      ...onward.map((l) => `${l?.name ?? ""} ${l?.disassembledName ?? ""} ${l?.parent?.name ?? ""}`),
+      dep.destination,
+    ]
+      .join(" | ")
+      .toLowerCase();
+    if (!stop.via.some((v) => names.includes(v.toLowerCase()))) return false;
+  }
+  return true;
+}
+
+function collectNotices(ev: any, notices: Set<string>) {
+  const infos: any[] = Array.isArray(ev?.infos) ? ev.infos : [];
+  for (const info of infos) {
+    const text: string | undefined = info?.subtitle ?? info?.title ?? info?.content;
+    if (text) notices.add(stripHtml(text).slice(0, 180));
+  }
+}
+
+function productToMode(cls: unknown, line: string): string {
+  // EFA product classes: 0 Zug, 1 S-Bahn, 2 U-Bahn, 3 Stadtbahn, 4 Straßenbahn,
+  // 5 Stadtbus, 6 Regionalbus, 7 Schnellbus, 10 AST/Rufbus, 13 Regionalzug
+  switch (Number(cls)) {
+    case 0:
+    case 13:
+    case 15:
+    case 16:
+      return "train";
+    case 1:
+      return "sbahn";
+    case 2:
+    case 3:
+      return "ubahn";
+    case 4:
+      return "tram";
+    case 5:
+    case 6:
+    case 7:
+    case 10:
+      return "bus";
+    default:
+      if (/^U\s?\d/i.test(line)) return "ubahn";
+      if (/^S\s?\d/i.test(line)) return "sbahn";
+      return "other";
+  }
+}
+
+function cleanName(name: string): string {
+  return name.replace(/^Düsseldorf[, ]+/i, "").trim();
+}
+
+function stripHtml(s: string): string {
+  return s.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** Haltestellensuche, um die passende stopId zu finden */
+export async function findStops(query: string) {
+  const params = new URLSearchParams({
+    outputFormat: "rapidJSON",
+    type_sf: "any",
+    name_sf: query,
+    anyObjFilter_sf: "2",
+    language: "de",
+  });
+  const res = await fetch(`${EFA_BASE_URL}/XML_STOPFINDER_REQUEST?${params}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`EFA HTTP ${res.status}`);
+  const json: any = await res.json();
+  const locs: any[] = Array.isArray(json?.locations) ? json.locations : [];
+  return locs.slice(0, 10).map((l) => ({
+    id: l?.id,
+    name: l?.name,
+    type: l?.type,
+    matchQuality: l?.matchQuality,
+  }));
+}
