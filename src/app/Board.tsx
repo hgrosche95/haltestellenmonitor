@@ -116,7 +116,11 @@ function StopPanel({ stop, now }: { stop: StopBoard; now: number }) {
         <div className="stop-name">{stop.label}</div>
         <div className="stop-sub">
           {stop.subtitle}
-          {walk > 0 && <span className="walk-info"> · {walk} min Fußweg</span>}
+          {walk > 0 && (
+            <span className="walk-info">
+              {" "}· <WalkIcon /> {walk} min
+            </span>
+          )}
         </div>
       </div>
       <div className="rows">
@@ -142,15 +146,15 @@ function DepartureRow({ d, now, walk }: { d: Departure; now: number; walk: numbe
   if (d.cancelled) {
     leave = <span className="cancel-tag">fällt aus</span>;
   } else if (leaveMins <= 0) {
-    leave = <span className="blink">jetzt los!</span>;
+    leave = <><WalkIcon /><span className="blink">jetzt</span></>;
     leaveClass += " go";
   } else if (leaveMins <= 2) {
-    leave = <>los in {leaveMins} min</>;
+    leave = <><WalkIcon />{leaveMins} min</>;
     leaveClass += " soon";
   } else if (leaveMins < 60) {
-    leave = <>los in {leaveMins} min</>;
+    leave = <><WalkIcon />{leaveMins} min</>;
   } else {
-    leave = <>los {fmtTime(t - walk * 60_000)}</>;
+    leave = <><WalkIcon />{fmtTime(t - walk * 60_000)}</>;
   }
 
   return (
@@ -178,6 +182,23 @@ function DepartureRow({ d, now, walk }: { d: Departure; now: number; walk: numbe
         )}
       </span>
     </div>
+  );
+}
+
+/** Fußgänger-Symbol (= "los in") */
+function WalkIcon() {
+  return (
+    <svg className="walk-icon" viewBox="0 0 24 24" aria-label="los in">
+      <circle cx="13.5" cy="3.5" r="2.2" fill="currentColor" />
+      <path
+        d="M10 21l2.2-6.2L14.6 17v4M8 12.5l1.6-4.3a1.6 1.6 0 0 1 1.5-1h2.4l2.6 3.2 2.6.8M9.6 8.4L7 10.6l-1 3.2M12.2 14.8l1.3-5.2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   );
 }
 

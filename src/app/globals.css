@@ -163,6 +163,23 @@ body {
 .leave {
   white-space: nowrap;
   font-size: 1.2em;
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+}
+
+.walk-icon {
+  width: 0.9em;
+  height: 0.9em;
+  flex: none;
+  filter: drop-shadow(0 0 calc(var(--u) * 0.4) currentColor);
+}
+
+.walk-info .walk-icon {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
+  filter: none;
 }
 
 .leave.soon {
