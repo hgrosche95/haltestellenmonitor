@@ -62,6 +62,7 @@ export const STOPS: StopConfig[] = [
     label: "Münsterplatz",
     subtitle: "701 Richtung Vennhauser Allee",
     name: "Düsseldorf Münsterplatz",
+    stopId: "de:05111:18044",
     lines: ["701"],
     via: ["Berliner Allee"],
     walkMinutes: 4,
@@ -75,6 +76,7 @@ export const STOPS: StopConfig[] = [
     label: "St. Vinzenz",
     subtitle: "704 über Hbf",
     name: "Düsseldorf St.-Vinzenz-Krankenhaus",
+    stopId: "de:05111:18049",
     lines: ["704"],
     via: ["Hauptbahnhof"],
     walkMinutes: 6,
@@ -86,6 +88,7 @@ export const STOPS: StopConfig[] = [
     label: "Dreieck",
     subtitle: "705 / 706 Innenstadt",
     name: "Düsseldorf Dreieck",
+    stopId: "de:05111:18043",
     lines: ["705", "706"],
     // Richtung Innenstadt = hält danach noch an Nordstraße/Schadowstraße
     via: ["Nordstr", "Schadowstr"],
@@ -106,7 +109,8 @@ export const STOPS: StopConfig[] = [
   {
     label: "Derendorf S",
     subtitle: "S-Bahn → Hbf",
-    name: "Düsseldorf-Derendorf",
+    name: "Düsseldorf Derendorf S",
+    stopId: "de:05111:18285",
     modes: ["sbahn"],
     via: ["Hauptbahnhof", "Hbf"],
     walkMinutes: 15,
@@ -116,7 +120,8 @@ export const STOPS: StopConfig[] = [
   {
     label: "Derendorf S",
     subtitle: "S-Bahn → Norden",
-    name: "Düsseldorf-Derendorf",
+    name: "Düsseldorf Derendorf S",
+    stopId: "de:05111:18285",
     modes: ["sbahn"],
     notVia: ["Hauptbahnhof", "Hbf"],
     walkMinutes: 15,

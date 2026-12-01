@@ -13,13 +13,27 @@ export async function fetchStopBoard(stop: StopConfig): Promise<StopBoard> {
 }
 
 export async function fetchRaw(stop: StopConfig, limit = 40): Promise<any> {
+  const raw = await requestDm(stop.stopId ?? stop.name, Boolean(stop.stopId), limit);
+  // Mehrdeutige Namenssuche: EFA liefert dann nur eine Trefferliste ohne Abfahrten.
+  // -> beste Haltestelle aus der Liste nehmen und per ID neu abfragen.
+  if (!stop.stopId && !raw?.stopEvents?.length && Array.isArray(raw?.locations) && raw.locations.length > 1) {
+    const stops = raw.locations.filter((l: any) => l?.type === "stop" && l?.id);
+    const best =
+      stops.find((l: any) => l.isBest) ??
+      stops.sort((a: any, b: any) => (b.matchQuality ?? 0) - (a.matchQuality ?? 0))[0];
+    if (best) return requestDm(best.id, true, limit);
+  }
+  return raw;
+}
+
+async function requestDm(name: string, isId: boolean, limit: number): Promise<any> {
   const params = new URLSearchParams({
     outputFormat: "rapidJSON",
     coordOutputFormat: "WGS84[dd.ddddd]",
     language: "de",
     mode: "direct",
-    type_dm: stop.stopId ? "stop" : "any",
-    name_dm: stop.stopId ?? stop.name,
+    type_dm: isId ? "stop" : "any",
+    name_dm: name,
     useRealtime: "1",
     useAllStops: "1",
     includeCompleteStopSeq: "1",
