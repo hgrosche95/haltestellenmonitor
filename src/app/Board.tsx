@@ -140,6 +140,7 @@ function DepartureRow({ d, now, walk }: { d: Departure; now: number; walk: numbe
   const t = Date.parse(d.estimated ?? d.planned);
   const depMins = Math.floor((t - now) / 60_000);
   const leaveMins = depMins - walk;
+  const late = d.realtime && d.delayMinutes !== undefined && d.delayMinutes > 0;
 
   let leave: React.ReactNode;
   let leaveClass = "leave";
@@ -172,12 +173,13 @@ function DepartureRow({ d, now, walk }: { d: Departure; now: number; walk: numbe
             <span className="depart-label">Abfahrt</span>
             <span className="depart-time">
               {depMins < 60 ? `${Math.max(depMins, 0)} min` : fmtTime(t)}
-              {d.realtime && d.delayMinutes !== undefined && d.delayMinutes > 0 && (
-                <span className="delay"> +{d.delayMinutes}</span>
-              )}
               {!d.realtime && <span className="scheduled-mark" title="ohne Echtzeit"> ≈</span>}
             </span>
-            <span className="depart-clock">{fmtTime(t)}</span>
+            <span className="depart-clock">
+              {late && <span className="planned-time">{fmtTime(Date.parse(d.planned))}</span>}
+              <span className={late ? "late-time" : undefined}>{fmtTime(t)}</span>
+              {late && <span className="delay"> +{d.delayMinutes}</span>}
+            </span>
           </>
         )}
       </span>

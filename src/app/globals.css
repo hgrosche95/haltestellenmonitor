@@ -215,7 +215,17 @@ body {
   white-space: nowrap;
 }
 
+.planned-time {
+  text-decoration: line-through;
+  margin-right: 0.35em;
+}
+
+.late-time {
+  color: var(--late);
+}
+
 .depart-clock {
+  white-space: nowrap;
   font-size: 0.5em;
   color: var(--led-dim);
   text-shadow: none;
