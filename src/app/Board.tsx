@@ -80,6 +80,11 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
     }
   };
   useFullyScreen(asleep);
+  // tagsüber hell, in der Nachtmodus-Zeit (z. B. nach Antippen) dunkel
+  const theme = sleepTime ? "dark" : "light";
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   // erweiterte Ansicht springt nach einer Weile automatisch zurück
   useEffect(() => {
@@ -104,7 +109,7 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
   const stale = deps.lastOk > 0 && now - deps.lastOk > refresh.departures * 4;
 
   return (
-    <main className={`screen${wide ? " wide" : ""}`}>
+    <main className={`screen${wide ? " wide" : ""}`} data-theme={theme}>
       <section className="col stops-area">
         {(() => {
           const all = deps.data?.stops ?? [];
@@ -202,9 +207,7 @@ function StopPanel({ stop, now }: { stop: StopBoard; now: number }) {
         <div className="stop-sub">
           {stop.subtitle}
           {walk > 0 && (
-            <span className="walk-info">
-              {" "}· <WalkIcon /> {walk} min
-            </span>
+            <span className="walk-info"> · {walk} min Fußweg</span>
           )}
         </div>
       </div>
@@ -232,15 +235,15 @@ function DepartureRow({ d, now, walk }: { d: Departure; now: number; walk: numbe
   if (d.cancelled) {
     leave = <span className="cancel-tag">fällt aus</span>;
   } else if (leaveMins <= 0) {
-    leave = <><WalkIcon /><span className="blink">jetzt</span></>;
+    leave = <span className="pulse">Jetzt los!</span>;
     leaveClass += " go";
   } else if (leaveMins <= 2) {
-    leave = <><WalkIcon />{leaveMins} min</>;
+    leave = <>Los in {leaveMins} min</>;
     leaveClass += " soon";
   } else if (leaveMins < 60) {
-    leave = <><WalkIcon />{leaveMins} min</>;
+    leave = <>Los in {leaveMins} min</>;
   } else {
-    leave = <><WalkIcon />{fmtTime(t - walk * 60_000)}</>;
+    leave = <>Los um {fmtTime(t - walk * 60_000)}</>;
   }
 
   return (
@@ -269,18 +272,6 @@ function DepartureRow({ d, now, walk }: { d: Departure; now: number; walk: numbe
         )}
       </span>
     </div>
-  );
-}
-
-/** Fußgänger-Symbol (= "los in") */
-function WalkIcon() {
-  return (
-    <svg className="walk-icon" viewBox="0 0 24 24" aria-label="los in">
-      <path
-        fill="currentColor"
-        d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7"
-      />
-    </svg>
   );
 }
 

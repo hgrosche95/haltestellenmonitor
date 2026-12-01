@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/vt323/400.css";
+import "@fontsource-variable/inter";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,7 +14,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: "#050505",
+  themeColor: "#f5f3ef",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

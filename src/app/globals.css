@@ -1,19 +1,40 @@
-:root {
-  --bg: #050505;
-  --panel: #0d0c0a;
-  --line: #2a2418;
-  --led: #ffb000;
-  --led-dim: #9c6c00;
-  --led-faint: #4a3500;
-  --text: #f3e7cf;
-  --muted: #8f8573;
-  --late: #ff5a3c;
-  --ok: #7fd46b;
-  --rain: #4aa8ff;
-  --led-font: "VT323", ui-monospace, monospace;
-  --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+:root,
+:root[data-theme="light"] {
+  --bg: #f3f1ec;
+  --panel: #ffffff;
+  --line: #e4e0d8;
+  --led: #b85c00;        /* Akzent: "Los in", Uhr */
+  --led-dim: #8a7d6b;
+  --led-faint: #b9b2a6;
+  --text: #1d1b18;
+  --muted: #7a7368;
+  --late: #d0342c;
+  --ok: #1f8a4c;
+  --soon: #c77700;
+  --rain: #2f80d1;
+  --rain-low: #cfe0f2;
+  --dep-text: #1d1b18;
+  --led-font: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ui-font: "Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   /* Basisgröße skaliert mit dem Bildschirm (Tablet quer) */
   --u: min(1vw, 1.6vh);
+}
+
+:root[data-theme="dark"] {
+  --bg: #0b0b0c;
+  --panel: #151517;
+  --line: #2a2a2e;
+  --led: #ffb000;
+  --led-dim: #9c8a6a;
+  --led-faint: #4a4438;
+  --text: #f1ede6;
+  --muted: #8f8a80;
+  --late: #ff5a4a;
+  --ok: #5fd07f;
+  --soon: #ffcf5c;
+  --rain: #4aa8ff;
+  --rain-low: #1f3a55;
+  --dep-text: #f1ede6;
 }
 
 * {
@@ -29,6 +50,8 @@ body {
   font-family: var(--ui-font);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.6s, color 0.6s;
   user-select: none;
   cursor: none;
 }
@@ -107,7 +130,6 @@ body {
   gap: calc(var(--u) * 2.4);
   font-family: var(--led-font);
   color: var(--led);
-  text-shadow: 0 0 calc(var(--u) * 0.6) rgba(255, 176, 0, 0.35);
   font-size: calc(var(--u) * 3.8);
   line-height: 1.05;
 }
@@ -134,7 +156,6 @@ body {
 
 .row.cancelled {
   color: var(--led-dim);
-  text-shadow: none;
 }
 
 .row.cancelled .dest {
@@ -183,12 +204,11 @@ body {
 }
 
 .leave.soon {
-  color: #ffd36b;
+  color: var(--soon);
 }
 
 .leave.go {
   color: var(--ok);
-  text-shadow: 0 0 calc(var(--u) * 0.8) rgba(127, 212, 107, 0.5);
 }
 
 .depart {
@@ -207,7 +227,6 @@ body {
   color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  text-shadow: none;
 }
 
 .depart-time {
@@ -228,7 +247,6 @@ body {
   white-space: nowrap;
   font-size: 0.5em;
   color: var(--led-dim);
-  text-shadow: none;
 }
 
 .walk-info {
@@ -237,7 +255,6 @@ body {
 
 .delay {
   color: var(--late);
-  text-shadow: 0 0 calc(var(--u) * 0.6) rgba(255, 90, 60, 0.45);
 }
 
 .scheduled-mark {
@@ -283,7 +300,6 @@ body {
   color: var(--led);
   font-size: calc(var(--u) * 9);
   line-height: 0.9;
-  text-shadow: 0 0 calc(var(--u) * 0.8) rgba(255, 176, 0, 0.35);
 }
 
 .clock-date {
@@ -380,7 +396,7 @@ body {
 }
 
 .bar-fill.low {
-  background: #24425e;
+  background: var(--rain-low);
 }
 
 .bar-hours {
@@ -489,7 +505,6 @@ body {
   background: #1f8a4c;
   border-color: #1f8a4c;
   color: #fff;
-  text-shadow: none;
   border-radius: 999px;
 }
 
@@ -498,7 +513,6 @@ body {
 .badge.mode-bus {
   background: var(--led);
   color: var(--bg);
-  text-shadow: none;
   border-radius: 999px;
 }
 
@@ -621,4 +635,87 @@ body {
   font-size: 1.5em;
   margin-right: 1em;
   vertical-align: -0.1em;
+}
+
+/* ---------- Typografie ohne Pixel-Schrift ---------- */
+
+.row {
+  color: var(--dep-text);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.row-top .dest {
+  font-weight: 600;
+}
+
+.leave {
+  color: var(--led);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.depart-time {
+  font-weight: 700;
+}
+
+.depart-clock {
+  font-weight: 500;
+}
+
+.clock-time {
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+
+.umbrella b {
+  font-weight: 800;
+}
+
+.cal-time {
+  font-weight: 700;
+  font-size: 1em;
+}
+
+.ticker {
+  font-weight: 600;
+}
+
+.panel {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+:root[data-theme="dark"] .panel {
+  box-shadow: none;
+}
+
+.badge {
+  font-weight: 700;
+  border-width: 2px;
+}
+
+.pulse {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.clock-time {
+  font-size: calc(var(--u) * 6.8);
+}
+
+.clock-date {
+  white-space: nowrap;
+}
+
+.leave {
+  font-size: 1em;
+}
+
+.row-top {
+  font-size: 0.75em;
 }
