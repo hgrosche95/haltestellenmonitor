@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
+import "@fontsource-variable/plus-jakarta-sans";
+import "@fontsource-variable/fraunces";
 import "./globals.css";
+import "./designs.css";
 
 export const metadata: Metadata = {
   title: "Haltestellenmonitor",

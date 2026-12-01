@@ -1,0 +1,478 @@
+"use client";
+
+/**
+ * Drei alternative Gestaltungen der Anzeige (?design=a | b | c).
+ * Alle nutzen dasselbe ViewModel aus Board.tsx – nur Layout und Stil unterscheiden sich.
+ */
+
+import type { CalendarEvent, Departure, StopBoard, WeatherResponse } from "@/lib/types";
+
+const TZ = "Europe/Berlin";
+
+export type DesignId = "a" | "b" | "c";
+
+export interface ViewModel {
+  now: number;
+  theme: "light" | "dark";
+  stops: StopBoard[] | null;
+  hiddenLabels: string[];
+  extendedView: boolean;
+  toggleExtended: () => void;
+  weather: WeatherResponse | null;
+  events: CalendarEvent[] | null;
+  calendarConfigured: boolean;
+  notices: string[];
+  status: string;
+  umbrellaThreshold: number;
+}
+
+/* ---------------- gemeinsame Aufbereitung ---------------- */
+
+interface Dep {
+  key: string;
+  line: string;
+  mode: string;
+  destination: string;
+  cancelled: boolean;
+  state: "go" | "soon" | "normal" | "cancelled";
+  leaveMins: number;
+  depMins: number;
+  depClock: string;
+  plannedClock?: string;
+  delay?: number;
+  realtime: boolean;
+}
+
+function prepare(stop: StopBoard, now: number): Dep[] {
+  const walk = stop.walkMinutes ?? 0;
+  return stop.departures
+    .filter((d) => d.cancelled || Date.parse(d.estimated ?? d.planned) - walk * 60_000 >= now)
+    .slice(0, stop.maxItems)
+    .map((d: Departure, i) => {
+      const t = Date.parse(d.estimated ?? d.planned);
+      const depMins = Math.max(0, Math.floor((t - now) / 60_000));
+      const leaveMins = Math.floor((t - walk * 60_000 - now) / 60_000);
+      const late = d.realtime && (d.delayMinutes ?? 0) > 0;
+      return {
+        key: `${d.line}-${d.planned}-${i}`,
+        line: d.line,
+        mode: d.mode,
+        destination: d.destination,
+        cancelled: d.cancelled,
+        state: d.cancelled ? "cancelled" : leaveMins <= 0 ? "go" : leaveMins <= 2 ? "soon" : "normal",
+        leaveMins,
+        depMins,
+        depClock: fmtTime(t),
+        plannedClock: late ? fmtTime(Date.parse(d.planned)) : undefined,
+        delay: late ? d.delayMinutes : undefined,
+        realtime: d.realtime,
+      };
+    });
+}
+
+function leaveLabel(d: Dep): string {
+  if (d.state === "cancelled") return "Fällt aus";
+  if (d.state === "go") return "Jetzt los";
+  if (d.leaveMins >= 60) return `Los um ${fmtTime(Date.now() + d.leaveMins * 60_000)}`;
+  return `Los in ${d.leaveMins} min`;
+}
+
+function fmtTime(t: number) {
+  return new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+}
+function fmtHour(iso: string) {
+  return new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", timeZone: TZ }).replace(/\D+$/, "");
+}
+function dayKey(t: number) {
+  return new Date(t).toLocaleDateString("en-CA", { timeZone: TZ });
+}
+function weekday(t: number) {
+  return new Date(t).toLocaleDateString("de-DE", { weekday: "long", timeZone: TZ });
+}
+function dateLong(t: number) {
+  return new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "long", timeZone: TZ });
+}
+
+function groupEvents(events: CalendarEvent[], now: number) {
+  const today = dayKey(now);
+  const groups: { label: string; items: (CalendarEvent & { past: boolean })[] }[] = [];
+  for (const e of events) {
+    if (!e.allDay && Date.parse(e.end ?? e.start) < now - 30 * 60_000) continue;
+    const k = dayKey(Date.parse(e.start)) < today ? today : dayKey(Date.parse(e.start));
+    const label = k === today ? "Heute" : "Morgen";
+    let g = groups.find((x) => x.label === label);
+    if (!g) groups.push((g = { label, items: [] }));
+    g.items.push({ ...e, past: !e.allDay && Date.parse(e.end ?? e.start) < now });
+  }
+  return groups;
+}
+
+function rainSummary(w: WeatherResponse, threshold: number) {
+  const next3 = w.hourly.slice(0, 3).reduce((m, h) => Math.max(m, h.rainProbability), 0);
+  const peak = w.hourly.reduce((b, h) => (h.rainProbability > b.rainProbability ? h : b), w.hourly[0]);
+  let text = "Trocken in den nächsten Stunden";
+  if (next3 >= threshold) text = "Schirm mitnehmen";
+  else if (peak && peak.rainProbability >= threshold) text = `Regen ab ca. ${fmtHour(peak.time)} Uhr`;
+  return { next3, peak, text, wet: next3 >= threshold };
+}
+
+function weatherWord(code: number): string {
+  if (code === 0) return "Klar";
+  if (code <= 2) return "Leicht bewölkt";
+  if (code === 3) return "Bedeckt";
+  if (code === 45 || code === 48) return "Nebel";
+  if (code >= 51 && code <= 57) return "Nieselregen";
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return "Regen";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "Schnee";
+  if (code >= 95) return "Gewitter";
+  return "";
+}
+
+function Bars({ w, threshold, labels = true }: { w: WeatherResponse; threshold: number; labels?: boolean }) {
+  return (
+    <div className="x-bars-wrap">
+      <div className="x-bars">
+        {w.hourly.map((h) => (
+          <div className="x-bar" key={h.time}>
+            <div
+              className={`x-bar-fill${h.rainProbability >= threshold ? " wet" : ""}`}
+              style={{ height: `${Math.max(4, h.rainProbability)}%` }}
+            />
+          </div>
+        ))}
+      </div>
+      {labels && (
+        <div className="x-bar-hours">
+          {w.hourly.map((h, i) => (
+            <span key={h.time}>{i % 3 === 0 ? fmtHour(h.time) : ""}</span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function MoreButton({ vm, className }: { vm: ViewModel; className: string }) {
+  if (!vm.hiddenLabels.length) return null;
+  return (
+    <button className={className} onClick={vm.toggleExtended}>
+      {vm.extendedView ? "Weniger anzeigen" : `Mehr: ${vm.hiddenLabels.join(" · ")}`}
+    </button>
+  );
+}
+
+export function DesignView({ design, vm }: { design: DesignId; vm: ViewModel }) {
+  if (design === "a") return <DesignA vm={vm} />;
+  if (design === "b") return <DesignB vm={vm} />;
+  return <DesignC vm={vm} />;
+}
+
+/* =====================================================================
+ * A – „Bahnsteig“: klare Abfahrtstafel wie an modernen Haltestellen.
+ *     Kopfleiste mit Uhr + Wetter, darunter Tabellen je Haltestelle,
+ *     Termine als Leiste unten.
+ * ===================================================================== */
+
+function DesignA({ vm }: { vm: ViewModel }) {
+  const w = vm.weather && !vm.weather.error && vm.weather.hourly ? vm.weather : null;
+  const rain = w ? rainSummary(w, vm.umbrellaThreshold) : null;
+  const groups = vm.events ? groupEvents(vm.events, vm.now) : [];
+  const many = (vm.stops?.length ?? 0) > 2;
+
+  return (
+    <main className="dA" data-theme={vm.theme}>
+      <header className="a-head">
+        <div className="a-clock">{fmtTime(vm.now)}</div>
+        <div className="a-date">
+          <b>{weekday(vm.now)}</b>
+          <span>{dateLong(vm.now)}</span>
+        </div>
+        {w && rain && (
+          <div className="a-weather">
+            <div className="a-temp">{Math.round(w.current.temperature)}°</div>
+            <div className="a-wtext">
+              <b className={rain.wet ? "wet" : ""}>{rain.text}</b>
+              <span>
+                {weatherWord(w.current.weatherCode)} · {Math.round(w.today.min)}° / {Math.round(w.today.max)}° · Regen {rain.next3}%
+              </span>
+            </div>
+            <div className="a-bars">
+              <Bars w={w} threshold={vm.umbrellaThreshold} labels={false} />
+            </div>
+          </div>
+        )}
+      </header>
+
+      <section className={`a-boards${many ? " many" : ""}`}>
+        {vm.stops?.map((st) => (
+          <div className="a-board" key={`${st.label}|${st.subtitle}`}>
+            <div className="a-board-head">
+              <h2>{st.label}</h2>
+              <span>
+                {st.subtitle} · {st.walkMinutes ?? 0} min zu Fuß
+              </span>
+            </div>
+            <div className="a-cols">
+              <span>Linie</span>
+              <span>Ziel</span>
+              <span className="r">Abfahrt</span>
+              <span className="r">Losgehen</span>
+            </div>
+            {prepare(st, vm.now).map((d) => (
+              <div className={`a-row ${d.state}`} key={d.key}>
+                <span className={`a-line m-${d.mode}`}>{d.line}</span>
+                <span className="a-dest">{d.destination}</span>
+                <span className="a-dep r">
+                  {d.cancelled ? (
+                    "—"
+                  ) : (
+                    <>
+                      <b>{d.depClock}</b>
+                      {d.delay ? <i className="late">+{d.delay}</i> : !d.realtime ? <i className="sched">Plan</i> : null}
+                    </>
+                  )}
+                </span>
+                <span className="a-leave r">{leaveLabel(d)}</span>
+              </div>
+            ))}
+            {st.error && <div className="x-empty">Keine Daten</div>}
+            {!st.error && prepare(st, vm.now).length === 0 && <div className="x-empty">Keine erreichbare Verbindung</div>}
+          </div>
+        ))}
+        {!vm.stops && <div className="x-empty">Lade Abfahrten …</div>}
+      </section>
+
+      <footer className="a-foot">
+        <div className="a-cal">
+          {vm.calendarConfigured && groups.length === 0 && <span className="a-cal-empty">Heute und morgen keine Termine</span>}
+          {groups.map((g) =>
+            g.items.slice(0, 4).map((e, i) => (
+              <span className={`a-ev${e.past ? " past" : ""}`} key={`${g.label}-${i}`}>
+                <em>{g.label === "Heute" ? (e.allDay ? "Heute" : fmtTime(Date.parse(e.start))) : `Morgen${e.allDay ? "" : " " + fmtTime(Date.parse(e.start))}`}</em>
+                {e.title}
+              </span>
+            )),
+          )}
+        </div>
+        <MoreButton vm={vm} className="a-more" />
+      </footer>
+      {vm.notices.length > 0 && <div className="a-notice">⚠ {vm.notices[0]}</div>}
+      <div className="x-status">{vm.status}</div>
+    </main>
+  );
+}
+
+/* =====================================================================
+ * B – „Widgets“: ruhige, abgerundete Karten. Oben eine große
+ *     „Nächste Verbindung“-Karte, darunter kompakte Listen.
+ *     Rechts schmale Spalte mit Uhr, Wetter, Terminen.
+ * ===================================================================== */
+
+function DesignB({ vm }: { vm: ViewModel }) {
+  const w = vm.weather && !vm.weather.error && vm.weather.hourly ? vm.weather : null;
+  const rain = w ? rainSummary(w, vm.umbrellaThreshold) : null;
+  const groups = vm.events ? groupEvents(vm.events, vm.now) : [];
+  const many = (vm.stops?.length ?? 0) > 2;
+
+  // nächste Verbindung über alle sichtbaren Haltestellen
+  const all = (vm.stops ?? []).flatMap((st) => prepare(st, vm.now).filter((d) => !d.cancelled).map((d) => ({ st, d })));
+  const hero = all.sort((x, y) => x.d.leaveMins - y.d.leaveMins)[0];
+
+  return (
+    <main className="dB" data-theme={vm.theme}>
+      <section className="b-main">
+        {hero && !many && (
+          <div className={`b-hero ${hero.d.state}`}>
+            <div className="b-hero-top">
+              <span className={`b-line m-${hero.d.mode}`}>{hero.d.line}</span>
+              <span className="b-hero-dest">{hero.d.destination}</span>
+              <span className="b-hero-stop">ab {hero.st.label}</span>
+            </div>
+            <div className="b-hero-big">
+              {hero.d.state === "go" ? (
+                <span>Jetzt los</span>
+              ) : (
+                <>
+                  <small>Los in</small>
+                  <span>{hero.d.leaveMins}</span>
+                  <small>min</small>
+                </>
+              )}
+            </div>
+            <div className="b-hero-sub">
+              Abfahrt {hero.d.depClock}
+              {hero.d.delay ? <b className="late"> · +{hero.d.delay} min verspätet</b> : hero.d.realtime ? " · pünktlich" : " · laut Fahrplan"}
+              {" · "}
+              {hero.st.walkMinutes} min Fußweg
+            </div>
+          </div>
+        )}
+
+        <div className={`b-lists${many ? " many" : ""}`}>
+          {vm.stops?.map((st) => (
+            <div className="b-card" key={`${st.label}|${st.subtitle}`}>
+              <div className="b-card-head">
+                <b>{st.label}</b>
+                <span>{st.subtitle}</span>
+              </div>
+              {prepare(st, vm.now).map((d) => (
+                <div className={`b-row ${d.state}`} key={d.key}>
+                  <span className={`b-line m-${d.mode}`}>{d.line}</span>
+                  <span className="b-dest">
+                    {d.destination}
+                    <small>
+                      {d.cancelled ? "fällt aus" : `Abfahrt ${d.depClock}`}
+                      {d.delay ? <b className="late"> +{d.delay}</b> : null}
+                    </small>
+                  </span>
+                  <span className="b-leave">{d.state === "go" ? "Jetzt los" : d.state === "cancelled" ? "—" : <>Los in<b>{d.leaveMins}</b></>}</span>
+                </div>
+              ))}
+              {!st.error && prepare(st, vm.now).length === 0 && <div className="x-empty">Keine erreichbare Verbindung</div>}
+            </div>
+          ))}
+        </div>
+        <MoreButton vm={vm} className="b-more" />
+      </section>
+
+      <aside className="b-side">
+        <div className="b-card b-clock">
+          <div className="b-time">{fmtTime(vm.now)}</div>
+          <div className="b-date">
+            {weekday(vm.now)}, {dateLong(vm.now)}
+          </div>
+        </div>
+        {w && rain && (
+          <div className="b-card b-weather">
+            <div className="b-w-top">
+              <div className="b-temp">{Math.round(w.current.temperature)}°</div>
+              <div>
+                <b>{weatherWord(w.current.weatherCode)}</b>
+                <span>
+                  {Math.round(w.today.min)}° / {Math.round(w.today.max)}°
+                </span>
+              </div>
+              <div className={`b-rain${rain.wet ? " wet" : ""}`}>
+                {rain.next3}%<small>Regen</small>
+              </div>
+            </div>
+            <Bars w={w} threshold={vm.umbrellaThreshold} />
+            <div className={`b-hint${rain.wet ? " wet" : ""}`}>{rain.text}</div>
+          </div>
+        )}
+        <div className="b-card b-cal">
+          <div className="b-cal-title">Termine</div>
+          {vm.calendarConfigured && groups.length === 0 && <div className="x-empty">Keine Termine</div>}
+          {groups.map((g) => (
+            <div key={g.label}>
+              <div className="b-cal-day">{g.label}</div>
+              {g.items.map((e, i) => (
+                <div className={`b-ev${e.past ? " past" : ""}`} key={i}>
+                  <span>{e.allDay ? "Ganztägig" : fmtTime(Date.parse(e.start))}</span>
+                  <b>{e.title}</b>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </aside>
+      {vm.notices.length > 0 && <div className="b-notice">{vm.notices[0]}</div>}
+      <div className="x-status">{vm.status}</div>
+    </main>
+  );
+}
+
+/* =====================================================================
+ * C – „Editorial“: typografisch, ohne Kästen. Große Ziffern,
+ *     feine Linien, viel Weißraum. Uhr groß links oben,
+ *     Haltestellen als Zeilen, Wetter + Termine als Fußzeile.
+ * ===================================================================== */
+
+function DesignC({ vm }: { vm: ViewModel }) {
+  const w = vm.weather && !vm.weather.error && vm.weather.hourly ? vm.weather : null;
+  const rain = w ? rainSummary(w, vm.umbrellaThreshold) : null;
+  const groups = vm.events ? groupEvents(vm.events, vm.now) : [];
+  const many = (vm.stops?.length ?? 0) > 2;
+
+  return (
+    <main className="dC" data-theme={vm.theme}>
+      <header className="c-head">
+        <div className="c-clock">{fmtTime(vm.now)}</div>
+        <div className="c-date">
+          {weekday(vm.now)}
+          <br />
+          {dateLong(vm.now)}
+        </div>
+        {w && rain && (
+          <div className="c-weather">
+            <span className="c-temp">{Math.round(w.current.temperature)}°</span>
+            <span className="c-wtext">
+              {weatherWord(w.current.weatherCode)}, {Math.round(w.today.min)}–{Math.round(w.today.max)}°
+              <br />
+              <b className={rain.wet ? "wet" : ""}>{rain.text}</b>
+            </span>
+          </div>
+        )}
+      </header>
+
+      <section className={`c-stops${many ? " many" : ""}`}>
+        {vm.stops?.map((st) => (
+          <div className="c-stop" key={`${st.label}|${st.subtitle}`}>
+            <div className="c-stop-name">
+              <h2>{st.label}</h2>
+              <span>{st.subtitle}</span>
+              <span>{st.walkMinutes} min zu Fuß</span>
+            </div>
+            <div className="c-deps">
+              {prepare(st, vm.now).map((d) => (
+                <div className={`c-dep ${d.state}`} key={d.key}>
+                  <div className="c-num">
+                    {d.state === "go" ? <span className="c-go">jetzt</span> : d.state === "cancelled" ? "–" : d.leaveMins}
+                  </div>
+                  <div className="c-meta">
+                    <span className="c-leave">{d.state === "go" ? "losgehen" : d.state === "cancelled" ? "fällt aus" : "min bis los"}</span>
+                    <span className="c-line">
+                      <b>{d.line}</b> {d.destination}
+                    </span>
+                    <span className="c-time">
+                      {d.plannedClock && <s>{d.plannedClock}</s>} {d.depClock}
+                      {d.delay ? <b className="late"> +{d.delay}</b> : null}
+                    </span>
+                  </div>
+                </div>
+              ))}
+              {!st.error && prepare(st, vm.now).length === 0 && <div className="x-empty">Keine erreichbare Verbindung</div>}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <footer className="c-foot">
+        {w && (
+          <div className="c-rain">
+            <span className="c-label">Regen</span>
+            <Bars w={w} threshold={vm.umbrellaThreshold} />
+          </div>
+        )}
+        <div className="c-cal">
+          <span className="c-label">Termine</span>
+          {vm.calendarConfigured && groups.length === 0 && <span className="x-empty">Keine</span>}
+          {groups.map((g) => (
+            <div key={g.label} className="c-cal-group">
+              <i>{g.label}</i>
+              {g.items.slice(0, 3).map((e, i) => (
+                <span key={i} className={e.past ? "past" : ""}>
+                  {e.allDay ? "" : fmtTime(Date.parse(e.start)) + " "}
+                  {e.title}
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+        <MoreButton vm={vm} className="c-more" />
+      </footer>
+      {vm.notices.length > 0 && <div className="c-notice">{vm.notices[0]}</div>}
+      <div className="x-status">{vm.status}</div>
+    </main>
+  );
+}

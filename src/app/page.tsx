@@ -4,6 +4,8 @@ import { isMock } from "@/lib/mock";
 
 export const dynamic = "force-dynamic";
 
-export default function Page() {
-  return <Board refresh={REFRESH} umbrellaThreshold={UMBRELLA_THRESHOLD} extendedTimeout={EXTENDED_VIEW_TIMEOUT} sleep={SLEEP} mock={isMock()} />;
+export default async function Page({ searchParams }: { searchParams: Promise<{ design?: string }> }) {
+  const { design } = await searchParams;
+  const d = design === "a" || design === "b" || design === "c" ? design : undefined;
+  return <Board refresh={REFRESH} umbrellaThreshold={UMBRELLA_THRESHOLD} extendedTimeout={EXTENDED_VIEW_TIMEOUT} sleep={SLEEP} mock={isMock()} design={d} />;
 }

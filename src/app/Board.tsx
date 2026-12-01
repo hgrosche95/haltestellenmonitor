@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { isSleepTime, type SLEEP } from "@/config";
+import { DesignView, type DesignId } from "./designs";
 import type {
   CalendarEvent,
   CalendarResponse,
@@ -19,6 +20,8 @@ interface Props {
   extendedTimeout: number;
   sleep: typeof SLEEP;
   mock: boolean;
+  /** Alternative Gestaltung (?design=a|b|c), sonst klassisch */
+  design?: DesignId;
 }
 
 /** Holt JSON periodisch; behält bei Fehlern die letzten guten Daten. */
@@ -62,7 +65,7 @@ function useNow(stepMs = 1000) {
   return now;
 }
 
-export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock }: Props) {
+export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock, design }: Props) {
   const now = useNow(1000);
   const [extendedView, setExtendedView] = useState(false);
 
@@ -107,6 +110,37 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
   // erweiterte Ansicht mit vielen Haltestellen nutzt die volle Breite
   const wide = extendedView && (deps.data?.stops.length ?? 0) > 4;
   const stale = deps.lastOk > 0 && now - deps.lastOk > refresh.departures * 4;
+
+  if (design) {
+    const all = deps.data?.stops ?? null;
+    const visible = all ? (extendedView ? all : all.filter((st) => !st.extended)) : null;
+    const hidden = all ? [...new Set(all.filter((st) => st.extended).map((h) => h.label))] : [];
+    return (
+      <>
+        <DesignView
+          design={design}
+          vm={{
+            now,
+            theme,
+            stops: visible,
+            hiddenLabels: hidden,
+            extendedView,
+            toggleExtended: () => setExtendedView((v) => !v),
+            weather: weather.data,
+            events: cal.data?.events ?? null,
+            calendarConfigured: cal.data?.configured ?? false,
+            notices,
+            status: `${mock ? "Beispieldaten · " : ""}${stale ? `Keine Verbindung seit ${fmtTime(deps.lastOk)}` : deps.lastOk ? `Stand ${fmtTime(deps.lastOk)}` : ""}`,
+            umbrellaThreshold,
+          }}
+        />
+        {asleep && <div className="sleep-overlay" onClick={onSleepTap} aria-label="Antippen zum Aktivieren" />}
+        {!asleep && sleepTime && (
+          <div className="wake-badge">Nachtmodus · aus in {Math.max(1, Math.ceil((wokenUntil - now) / 1000))} s</div>
+        )}
+      </>
+    );
+  }
 
   return (
     <main className={`screen${wide ? " wide" : ""}`} data-theme={theme}>
