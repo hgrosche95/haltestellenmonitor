@@ -15,6 +15,7 @@ const TZ = "Europe/Berlin";
 interface Props {
   refresh: { departures: number; weather: number; calendar: number };
   umbrellaThreshold: number;
+  extendedTimeout: number;
   mock: boolean;
 }
 
@@ -58,8 +59,16 @@ function useNow(stepMs = 1000) {
   return now;
 }
 
-export function Board({ refresh, umbrellaThreshold, mock }: Props) {
+export function Board({ refresh, umbrellaThreshold, extendedTimeout, mock }: Props) {
   const now = useNow(1000);
+  const [extendedView, setExtendedView] = useState(false);
+
+  // erweiterte Ansicht springt nach einer Weile automatisch zurück
+  useEffect(() => {
+    if (!extendedView) return;
+    const id = setTimeout(() => setExtendedView(false), extendedTimeout);
+    return () => clearTimeout(id);
+  }, [extendedView, extendedTimeout]);
   const deps = usePoll<DeparturesResponse>("/api/departures", refresh.departures);
   const weather = usePoll<WeatherResponse>("/api/weather", refresh.weather);
   const cal = usePoll<CalendarResponse>("/api/calendar", refresh.calendar);
@@ -75,10 +84,28 @@ export function Board({ refresh, umbrellaThreshold, mock }: Props) {
 
   return (
     <main className="screen">
-      <section className={`col${(deps.data?.stops.length ?? 0) > 2 ? " stops-grid" : ""}`}>
-        {deps.data
-          ? deps.data.stops.map((s) => <StopPanel key={s.label} stop={s} now={now} />)
-          : <div className="panel stop"><div className="empty">Lade Abfahrten …</div></div>}
+      <section className="col stops-area">
+        {(() => {
+          const all = deps.data?.stops ?? [];
+          const visible = extendedView ? all : all.filter((st) => !st.extended);
+          const hidden = all.filter((st) => st.extended);
+          return (
+            <>
+              <div className={`stops${visible.length > 2 ? " stops-grid" : ""}`}>
+                {deps.data
+                  ? visible.map((st) => <StopPanel key={st.label} stop={st} now={now} />)
+                  : <div className="panel stop"><div className="empty">Lade Abfahrten …</div></div>}
+              </div>
+              {hidden.length > 0 && (
+                <button className="view-toggle" onClick={() => setExtendedView((v) => !v)}>
+                  {extendedView
+                    ? "◂ Zurück zur Standardansicht"
+                    : `Mehr anzeigen: ${hidden.map((h) => h.label).join(", ")} ▸`}
+                </button>
+              )}
+            </>
+          );
+        })()}
       </section>
 
       <aside className="col">
@@ -110,6 +137,10 @@ export function Board({ refresh, umbrellaThreshold, mock }: Props) {
 
 function StopPanel({ stop, now }: { stop: StopBoard; now: number }) {
   const walk = stop.walkMinutes ?? 0;
+  // Nur Fahrten, die man zu Fuß noch erreicht – sekundengenau, unabhängig vom Server-Refresh
+  const reachable = stop.departures
+    .filter((d) => d.cancelled || Date.parse(d.estimated ?? d.planned) - walk * 60_000 >= now)
+    .slice(0, stop.maxItems);
   return (
     <div className="panel stop">
       <div className="stop-head">
@@ -125,10 +156,10 @@ function StopPanel({ stop, now }: { stop: StopBoard; now: number }) {
       </div>
       <div className="rows">
         {stop.error && <div className="empty error">Keine Daten: {stop.error}</div>}
-        {!stop.error && stop.departures.length === 0 && (
+        {!stop.error && reachable.length === 0 && (
           <div className="empty">Keine erreichbare Verbindung</div>
         )}
-        {stop.departures.map((d, i) => (
+        {reachable.map((d, i) => (
           <DepartureRow key={`${d.line}-${d.planned}-${i}`} d={d} now={now} walk={walk} />
         ))}
       </div>
@@ -139,7 +170,7 @@ function StopPanel({ stop, now }: { stop: StopBoard; now: number }) {
 function DepartureRow({ d, now, walk }: { d: Departure; now: number; walk: number }) {
   const t = Date.parse(d.estimated ?? d.planned);
   const depMins = Math.floor((t - now) / 60_000);
-  const leaveMins = depMins - walk;
+  const leaveMins = Math.floor((t - walk * 60_000 - now) / 60_000);
   const late = d.realtime && d.delayMinutes !== undefined && d.delayMinutes > 0;
 
   let leave: React.ReactNode;

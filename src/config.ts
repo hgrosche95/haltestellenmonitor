@@ -32,17 +32,36 @@ export interface StopConfig {
   walkMinutes?: number;
   /** Maximale Anzahl angezeigter Abfahrten */
   maxItems?: number;
+  /** true = nur in der erweiterten Ansicht (Button) sichtbar */
+  extended?: boolean;
+  /**
+   * Zeitabhängige Regeln (Uhrzeit Europe/Berlin, "HH:MM"). Die erste passende
+   * Regel überschreibt subtitle/lines/via. from inklusiv, until exklusiv.
+   */
+  timeRules?: TimeRule[];
+}
+
+export interface TimeRule {
+  from?: string;
+  until?: string;
+  subtitle?: string;
+  lines?: string[];
+  via?: string[];
 }
 
 export const STOPS: StopConfig[] = [
   {
     label: "Münsterplatz",
-    subtitle: "701 über Berliner Allee",
+    subtitle: "701 Richtung Vennhauser Allee",
     name: "Düsseldorf Münsterplatz",
     lines: ["701"],
     via: ["Berliner Allee"],
     walkMinutes: 4,
     maxItems: 2,
+    timeRules: [
+      // morgens zur Arbeit: Richtung Rath
+      { until: "08:00", subtitle: "701 Richtung Rath", via: ["Rath"] },
+    ],
   },
   {
     label: "St. Vinzenz",
@@ -62,6 +81,7 @@ export const STOPS: StopConfig[] = [
     via: ["Nordstr", "Schadowstr"],
     walkMinutes: 10,
     maxItems: 2,
+    extended: true,
   },
   {
     label: "Münsterstr./Feuerwache",
@@ -71,6 +91,7 @@ export const STOPS: StopConfig[] = [
     via: ["Hauptbahnhof", "Hbf"],
     walkMinutes: 8,
     maxItems: 2,
+    extended: true,
   },
 ];
 
@@ -90,6 +111,9 @@ export const UMBRELLA_THRESHOLD = 50;
 /** Kalender: wie viele Tage voraus anzeigen (1 = heute + morgen) */
 export const CALENDAR_DAYS_AHEAD = 1;
 
+/** Nach wie vielen ms die erweiterte Ansicht automatisch zurückspringt */
+export const EXTENDED_VIEW_TIMEOUT = 90_000;
+
 /** Refresh-Intervalle in Millisekunden */
 export const REFRESH = {
   departures: 30_000,
@@ -101,3 +125,13 @@ export const TIMEZONE = "Europe/Berlin";
 
 /** EFA-Endpunkt des VRR (inoffiziell, öffentlich genutzt) */
 export const EFA_BASE_URL = "https://efa.vrr.de/vrr";
+
+/** Wendet zeitabhängige Regeln an (Uhrzeit in Europe/Berlin) */
+export function resolveStop(stop: StopConfig, now = new Date()): StopConfig {
+  if (!stop.timeRules?.length) return stop;
+  const hhmm = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TIMEZONE });
+  const rule = stop.timeRules.find(
+    (r) => (!r.from || hhmm >= r.from) && (!r.until || hhmm < r.until),
+  );
+  return rule ? { ...stop, ...rule } : stop;
+}

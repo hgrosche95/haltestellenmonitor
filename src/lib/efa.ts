@@ -59,12 +59,15 @@ export function buildBoard(stop: StopConfig, raw: any): StopBoard {
       return minutes >= (stop.walkMinutes ?? 0) - 0.5;
     })
     .sort((a, b) => Date.parse(a.estimated ?? a.planned) - Date.parse(b.estimated ?? b.planned))
-    .slice(0, stop.maxItems ?? 5);
+    // Puffer: das Tablet blendet selbst aus, was man inzwischen nicht mehr erreicht
+    .slice(0, (stop.maxItems ?? 5) + 3);
 
   return {
     label: stop.label,
     subtitle: stop.subtitle,
     walkMinutes: stop.walkMinutes,
+    maxItems: stop.maxItems ?? 5,
+    extended: stop.extended,
     resolvedName,
     departures,
     notices: [...notices].slice(0, 3),

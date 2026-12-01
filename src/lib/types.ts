@@ -19,6 +19,10 @@ export interface StopBoard {
   subtitle?: string;
   /** Fußweg zur Haltestelle in Minuten */
   walkMinutes?: number;
+  /** Anzahl anzuzeigender Abfahrten (Server liefert ein paar mehr als Puffer) */
+  maxItems: number;
+  /** nur in der erweiterten Ansicht */
+  extended?: boolean;
   resolvedName?: string;
   departures: Departure[];
   notices: string[];

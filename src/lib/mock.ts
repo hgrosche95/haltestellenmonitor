@@ -1,4 +1,5 @@
 import { cleanName } from "./efa";
+import { STOPS, resolveStop } from "@/config";
 import type { CalendarResponse, DeparturesResponse, WeatherResponse } from "./types";
 
 /** Beispieldaten für Entwicklung ohne Netz (MOCK_DATA=1) */
@@ -24,22 +25,29 @@ export function mockDepartures(): DeparturesResponse {
     stops: [
       {
         label: "Münsterplatz",
-        subtitle: "701 über Berliner Allee",
+        subtitle: resolveStop(STOPS[0]).subtitle,
         walkMinutes: 4,
-        departures: [dep("701", "Vennhauser Allee", 5, 0), dep("701", "Vennhauser Allee", 13, 2)],
+        maxItems: 2,
+        departures: (() => {
+          const dest = resolveStop(STOPS[0]).via?.includes("Rath") ? "Dome/Am Hülserhof" : "Vennhauser Allee";
+          return [dep("701", dest, 3, 0), dep("701", dest, 5, 0), dep("701", dest, 13, 2), dep("701", dest, 23)];
+        })(),
         notices: [],
       },
       {
         label: "St. Vinzenz",
         subtitle: "704 über Hbf",
         walkMinutes: 6,
-        departures: [dep("704", "Universität Ost", 9, 3), dep("704", "Universität Ost", 22)],
+        maxItems: 2,
+        departures: [dep("704", "Universität Ost", 9, 3), dep("704", "Universität Ost", 22), dep("704", "Universität Ost", 32)],
         notices: ["Linie 704: Bauarbeiten am Worringer Platz – Haltestelle verlegt"],
       },
       {
         label: "Dreieck",
         subtitle: "705 / 706 Innenstadt",
         walkMinutes: 10,
+        maxItems: 2,
+        extended: true,
         departures: [dep("706", "Hamm", 12, 0), dep("705", "Merowingerstraße", 16, 4)],
         notices: [],
       },
@@ -47,6 +55,8 @@ export function mockDepartures(): DeparturesResponse {
         label: "Münsterstr./Feuerwache",
         subtitle: "Bus zum Hbf",
         walkMinutes: 8,
+        maxItems: 2,
+        extended: true,
         departures: [
           { ...dep("754", "Hauptbahnhof", 11, 1), mode: "bus" },
           { ...dep("SB55", "Hauptbahnhof", 19), mode: "bus" },

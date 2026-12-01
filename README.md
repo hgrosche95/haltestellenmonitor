@@ -2,13 +2,20 @@
 
 Digitale Haltestellenanzeige für ein Wand-Tablet: Echtzeit-Abfahrten (VRR/Rheinbahn) mit Verspätungen, Regenwahrscheinlichkeit und Termine aus Google Calendar – im LED-Look.
 
-![Mockup](docs/mockup-tablet.png)
+![Standardansicht](docs/mockup-tablet.png)
+
+<details><summary>Erweiterte Ansicht</summary>
+
+![Erweiterte Ansicht](docs/mockup-erweitert.png)
+</details>
 
 ## Features
 
 - **Abfahrten** von beliebig vielen Haltestellen über die EFA-Schnittstelle des VRR, inkl. Verspätung (`+3`), Ausfällen und Countdown.
 - **Fußweg** pro Haltestelle (`walkMinutes`): groß „los in X min“ neben der Abfahrtszeit; Verbindungen, die man nicht mehr schafft, werden ausgeblendet. `≈` heißt: keine Echtzeitdaten, nur Fahrplan.
 - **Filter** pro Haltestelle: nach Linie (`lines`) und Richtung (`via` = Fahrt hält danach noch an einer dieser Haltestellen).
+- **Standard- und erweiterte Ansicht:** Haltestellen mit `extended: true` erscheinen erst per Button; die Ansicht springt nach 90 s automatisch zurück.
+- **Zeitabhängige Richtung** (`timeRules`): z. B. 701 vor 8 Uhr Richtung Rath, danach Richtung Vennhauser Allee.
 - **Wetter** über [Open-Meteo](https://open-meteo.com) (kostenlos, kein Key): Temperatur, Regenwahrscheinlichkeit der nächsten 12 h als Balken, Schirm-Hinweis ab 50 %.
 - **Termine** aus einer oder mehreren privaten iCal-Adressen (heute + morgen, inkl. Serienterminen).
 - **Störungsmeldungen** als Laufschrift.

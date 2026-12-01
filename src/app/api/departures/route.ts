@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { STOPS } from "@/config";
+import { STOPS, resolveStop } from "@/config";
 import { buildBoard, fetchRaw } from "@/lib/efa";
 import { isMock, mockDepartures } from "@/lib/mock";
 import type { DeparturesResponse, StopBoard } from "@/lib/types";
@@ -15,7 +15,8 @@ export async function GET(req: Request) {
   const debug = new URL(req.url).searchParams.get("debug") === "1";
 
   const stops = await Promise.all(
-    STOPS.map(async (stop): Promise<StopBoard & { debug?: unknown }> => {
+    STOPS.map(async (configured): Promise<StopBoard & { debug?: unknown }> => {
+      const stop = resolveStop(configured);
       try {
         const raw = await fetchRaw(stop);
         const board = buildBoard(stop, raw);
@@ -30,7 +31,7 @@ export async function GET(req: Request) {
           },
         };
       } catch (e) {
-        return { label: stop.label, subtitle: stop.subtitle, walkMinutes: stop.walkMinutes, departures: [], notices: [], error: String((e as Error).message ?? e) };
+        return { label: stop.label, subtitle: stop.subtitle, walkMinutes: stop.walkMinutes, maxItems: stop.maxItems ?? 5, extended: stop.extended, departures: [], notices: [], error: String((e as Error).message ?? e) };
       }
     }),
   );
