@@ -13,7 +13,7 @@ Digitale Haltestellenanzeige für ein Wand-Tablet: Echtzeit-Abfahrten (VRR/Rhein
 
 - **Abfahrten** von beliebig vielen Haltestellen über die EFA-Schnittstelle des VRR, inkl. Verspätung (`+3`), Ausfällen und Countdown.
 - **Fußweg** pro Haltestelle (`walkMinutes`): groß „los in X min“ neben der Abfahrtszeit; Verbindungen, die man nicht mehr schafft, werden ausgeblendet. `≈` heißt: keine Echtzeitdaten, nur Fahrplan.
-- **Filter** pro Haltestelle: nach Linie (`lines`) und Richtung (`via` = Fahrt hält danach noch an einer dieser Haltestellen).
+- **Filter** pro Haltestelle: nach Linie (`lines`), Richtung über den Steig/das Gleis (`platforms`) und Fahrtziel (`destinations`). `via`/`notVia` (Fahrt hält danach noch an …) greifen nur, wenn der VRR die weiteren Halte mitliefert – das tut er derzeit nicht.
 - **Standard- und erweiterte Ansicht:** Haltestellen mit `extended: true` erscheinen erst per Button; die Ansicht springt nach 90 s automatisch zurück.
 - **Zeitabhängige Richtung** (`timeRules`): z. B. 701 vor 8 Uhr Richtung Rath, danach Richtung Vennhauser Allee.
 - **Nachtmodus** (`SLEEP` in der Config): ab 20:00 schwarz, Mo–Fr ab 6:30 und Sa/So ab 8:00 wieder an. Antippen zeigt die Anzeige für 60 s (wahlweise Doppeltipp: `tapsToWake: 2`). Im Nachtmodus werden keine Daten abgefragt.
@@ -36,7 +36,7 @@ Ohne Netz / zum Gestalten: `MOCK_DATA=1 npm run dev` zeigt Beispieldaten.
 
 Alles in [`src/config.ts`](src/config.ts). Zum Prüfen der Filter:
 
-- `GET /api/departures?debug=1` – zeigt zusätzlich die **ungefilterte** Abfahrtsliste und die gefundene Haltestelle
+- `GET /api/departures?debug=1` – zeigt zusätzlich die **ungefilterte** Abfahrtsliste und die gefundene Haltestelle (die Zahl in Klammern ist der Steig für `platforms`)
 - `GET /api/stopfinder?q=Düsseldorf Münsterplatz` – liefert Haltestellen-IDs; falls die Namenssuche die falsche Haltestelle trifft, die ID als `stopId` in die Config eintragen
 
 ### Google Kalender

@@ -126,11 +126,16 @@ function matchesFilter(stop: StopConfig, ev: any, dep: Departure): boolean {
   if (stop.lines?.length && !stop.lines.includes(dep.line)) return false;
   if (stop.modes?.length && !stop.modes.includes(dep.mode)) return false;
 
+  if (stop.platforms?.length && !stop.platforms.includes(normalizePlatform(dep.platform))) return false;
+
   const dest = dep.destination.toLowerCase();
+  if (stop.destinations?.length && !stop.destinations.some((x) => dest.includes(x.toLowerCase()))) return false;
   if (stop.excludeDestinations?.some((x) => dest.includes(x.toLowerCase()))) return false;
 
-  if (stop.via?.length || stop.notVia?.length) {
-    const onward: any[] = Array.isArray(ev?.onwardLocations) ? ev.onwardLocations : [];
+  // via/notVia brauchen die weiteren Halte (onwardLocations). Der VRR liefert die
+  // derzeit nicht mit – dann greifen die Filter nicht, statt alles auszublenden.
+  const onward: any[] = Array.isArray(ev?.onwardLocations) ? ev.onwardLocations : [];
+  if (onward.length && (stop.via?.length || stop.notVia?.length)) {
     const names = [
       ...onward.map((l) => `${l?.name ?? ""} ${l?.disassembledName ?? ""} ${l?.parent?.name ?? ""}`),
       ev?.transportation?.destination?.name ?? "",
@@ -142,6 +147,11 @@ function matchesFilter(stop: StopConfig, ev: any, dep: Departure): boolean {
     if (stop.notVia?.some((v) => names.includes(v.toLowerCase()))) return false;
   }
   return true;
+}
+
+/** "Bstg. 1", "Gleis 1", "1" -> "1" */
+function normalizePlatform(platform: string | undefined): string {
+  return (platform ?? "").replace(/^\D+/, "").trim();
 }
 
 function collectNotices(ev: any, notices: Set<string>) {

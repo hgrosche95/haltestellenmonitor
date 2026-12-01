@@ -21,7 +21,7 @@ export async function GET(req: Request) {
         const raw = await fetchRaw(stop);
         const board = buildBoard(stop, raw);
         if (!debug) return board;
-        const unfiltered = buildBoard({ ...stop, lines: undefined, via: undefined, walkMinutes: 0, maxItems: 40 }, raw);
+        const unfiltered = buildBoard({ ...stop, lines: undefined, via: undefined, notVia: undefined, platforms: undefined, destinations: undefined, modes: undefined, walkMinutes: 0, maxItems: 40 }, raw);
         return {
           ...board,
           debug: {

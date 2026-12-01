@@ -18,12 +18,20 @@ export interface StopConfig {
   /** Nur diese Linien anzeigen (leer = alle) */
   lines?: string[];
   /**
+   * Nur Abfahrten von diesen Steigen/Gleisen, z. B. ["1"] – damit wird die
+   * Richtung gefiltert. Welche Steige es gibt: /api/departures?debug=1
+   * (Zahl in Klammern). "Bstg. 1" / "Gleis 1" zählen als "1".
+   */
+  platforms?: string[];
+  /** Nur Fahrten, deren Ziel einen dieser Begriffe enthält (ohne Groß/Kleinschreibung) */
+  destinations?: string[];
+  /**
    * Nur Fahrten, deren weiterer Laufweg (nach dieser Haltestelle) eine dieser
-   * Haltestellen enthält – damit wird die Richtung gefiltert.
-   * Vergleich: enthält-Suche, ohne Groß/Kleinschreibung.
+   * Haltestellen enthält. Achtung: Der VRR liefert die weiteren Halte derzeit
+   * nicht mit – dann wird dieser Filter ignoriert. Besser `platforms` nutzen.
    */
   via?: string[];
-  /** Fahrten ausblenden, deren weiterer Laufweg eine dieser Haltestellen enthält */
+  /** Fahrten ausblenden, deren weiterer Laufweg eine dieser Haltestellen enthält (wie `via`) */
   notVia?: string[];
   /** Nur diese Verkehrsmittel: tram | ubahn | bus | sbahn | train */
   modes?: string[];
@@ -40,7 +48,7 @@ export interface StopConfig {
   extended?: boolean;
   /**
    * Zeitabhängige Regeln (Uhrzeit Europe/Berlin, "HH:MM"). Die erste passende
-   * Regel überschreibt subtitle/lines/via. from inklusiv, until exklusiv.
+   * Regel überschreibt subtitle/lines/platforms/destinations. from inklusiv, until exklusiv.
    */
   timeRules?: TimeRule[];
 }
@@ -50,6 +58,8 @@ export interface TimeRule {
   until?: string;
   subtitle?: string;
   lines?: string[];
+  platforms?: string[];
+  destinations?: string[];
   via?: string[];
   notVia?: string[];
   modes?: string[];
@@ -64,12 +74,13 @@ export const STOPS: StopConfig[] = [
     name: "Düsseldorf Münsterplatz",
     stopId: "de:05111:18044",
     lines: ["701"],
-    via: ["Berliner Allee"],
+    // Steig 1 = Richtung Vennhauser Allee (über Berliner Allee), Steig 2 = Richtung Rath/DOME
+    platforms: ["1"],
     walkMinutes: 4,
     maxItems: 2,
     timeRules: [
       // morgens zur Arbeit: Richtung Rath
-      { until: "08:00", subtitle: "701 Richtung Rath", via: ["Rath"] },
+      { until: "08:00", subtitle: "701 Richtung Rath", platforms: ["2"] },
     ],
   },
   {
@@ -78,7 +89,8 @@ export const STOPS: StopConfig[] = [
     name: "Düsseldorf St.-Vinzenz-Krankenhaus",
     stopId: "de:05111:18049",
     lines: ["704"],
-    via: ["Hauptbahnhof"],
+    // Steig 1 = über Hbf Richtung Uni, Steig 2 = Richtung Merziger Straße
+    platforms: ["1"],
     walkMinutes: 6,
     maxItems: 2,
     // vor 8 Uhr nur in der erweiterten Ansicht (dafür S-Bahn nach Essen)
@@ -90,8 +102,8 @@ export const STOPS: StopConfig[] = [
     name: "Düsseldorf Dreieck",
     stopId: "de:05111:18043",
     lines: ["705", "706"],
-    // Richtung Innenstadt = hält danach noch an Nordstraße/Schadowstraße
-    via: ["Nordstr", "Schadowstr"],
+    // Steig 1 = Richtung Innenstadt, Steig 2 = stadtauswärts
+    platforms: ["1"],
     walkMinutes: 10,
     maxItems: 2,
     extended: true,
@@ -100,8 +112,10 @@ export const STOPS: StopConfig[] = [
     label: "Münsterstr./Feuerwache",
     subtitle: "Bus zum Hbf",
     name: "Düsseldorf Münsterstraße/Feuerwache",
+    stopId: "de:05111:18529",
     lines: ["752", "754", "SB55"],
-    via: ["Hauptbahnhof", "Hbf"],
+    // Steig 1 = Richtung Hbf, Steig 2 = Richtung Ratingen/Mülheim
+    platforms: ["1"],
     walkMinutes: 8,
     maxItems: 2,
     extended: true,
@@ -112,7 +126,8 @@ export const STOPS: StopConfig[] = [
     name: "Düsseldorf Derendorf S",
     stopId: "de:05111:18285",
     modes: ["sbahn"],
-    via: ["Hauptbahnhof", "Hbf"],
+    // Gleis 1 = Richtung Hbf, Gleis 2 = Richtung Norden
+    platforms: ["1"],
     walkMinutes: 15,
     maxItems: 2,
     extended: true,
@@ -123,7 +138,7 @@ export const STOPS: StopConfig[] = [
     name: "Düsseldorf Derendorf S",
     stopId: "de:05111:18285",
     modes: ["sbahn"],
-    notVia: ["Hauptbahnhof", "Hbf"],
+    platforms: ["2"],
     walkMinutes: 15,
     maxItems: 2,
     extended: true,
@@ -132,8 +147,8 @@ export const STOPS: StopConfig[] = [
       {
         until: "08:00",
         subtitle: "S-Bahn → Essen Hbf",
-        via: ["Essen Hbf", "Essen Hauptbahnhof"],
-        notVia: [],
+        // S1 endet in Dortmund, S6 in Essen – beide fahren über Essen Hbf
+        destinations: ["Essen", "Dortmund"],
         extended: false,
       },
     ],
