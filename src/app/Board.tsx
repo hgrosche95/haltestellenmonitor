@@ -189,14 +189,9 @@ function DepartureRow({ d, now, walk }: { d: Departure; now: number; walk: numbe
 function WalkIcon() {
   return (
     <svg className="walk-icon" viewBox="0 0 24 24" aria-label="los in">
-      <circle cx="13.5" cy="3.5" r="2.2" fill="currentColor" />
       <path
-        d="M10 21l2.2-6.2L14.6 17v4M8 12.5l1.6-4.3a1.6 1.6 0 0 1 1.5-1h2.4l2.6 3.2 2.6.8M9.6 8.4L7 10.6l-1 3.2M12.2 14.8l1.3-5.2"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        fill="currentColor"
+        d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7"
       />
     </svg>
   );
