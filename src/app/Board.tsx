@@ -99,10 +99,12 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
   }, []);
 
   const notices = deps.data?.stops.flatMap((s) => s.notices) ?? [];
+  // erweiterte Ansicht mit vielen Haltestellen nutzt die volle Breite
+  const wide = extendedView && (deps.data?.stops.length ?? 0) > 4;
   const stale = deps.lastOk > 0 && now - deps.lastOk > refresh.departures * 4;
 
   return (
-    <main className="screen">
+    <main className={`screen${wide ? " wide" : ""}`}>
       <section className="col stops-area">
         {(() => {
           const all = deps.data?.stops ?? [];
@@ -110,16 +112,19 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
           const hidden = all.filter((st) => st.extended);
           return (
             <>
-              <div className={`stops${visible.length > 2 ? " stops-grid" : ""}`}>
+              <div
+                className={`stops${visible.length > 2 ? " stops-grid" : ""}${visible.length > 4 ? " stops-grid-3" : ""}`}
+              >
                 {deps.data
-                  ? visible.map((st) => <StopPanel key={st.label} stop={st} now={now} />)
+                  ? visible.map((st) => <StopPanel key={`${st.label}|${st.subtitle}`} stop={st} now={now} />)
                   : <div className="panel stop"><div className="empty">Lade Abfahrten …</div></div>}
               </div>
               {hidden.length > 0 && (
                 <button className="view-toggle" onClick={() => setExtendedView((v) => !v)}>
+                  {extendedView && wide && <span className="mini-clock">{fmtTime(now)}</span>}
                   {extendedView
                     ? "◂ Zurück zur Standardansicht"
-                    : `Mehr anzeigen: ${hidden.map((h) => h.label).join(", ")} ▸`}
+                    : `Mehr anzeigen: ${[...new Set(hidden.map((h) => h.label))].join(", ")} ▸`}
                 </button>
               )}
             </>

@@ -110,19 +110,22 @@ function toDeparture(ev: any): Departure | null {
 
 function matchesFilter(stop: StopConfig, ev: any, dep: Departure): boolean {
   if (stop.lines?.length && !stop.lines.includes(dep.line)) return false;
+  if (stop.modes?.length && !stop.modes.includes(dep.mode)) return false;
 
   const dest = dep.destination.toLowerCase();
   if (stop.excludeDestinations?.some((x) => dest.includes(x.toLowerCase()))) return false;
 
-  if (stop.via?.length) {
+  if (stop.via?.length || stop.notVia?.length) {
     const onward: any[] = Array.isArray(ev?.onwardLocations) ? ev.onwardLocations : [];
     const names = [
       ...onward.map((l) => `${l?.name ?? ""} ${l?.disassembledName ?? ""} ${l?.parent?.name ?? ""}`),
+      ev?.transportation?.destination?.name ?? "",
       dep.destination,
     ]
       .join(" | ")
       .toLowerCase();
-    if (!stop.via.some((v) => names.includes(v.toLowerCase()))) return false;
+    if (stop.via?.length && !stop.via.some((v) => names.includes(v.toLowerCase()))) return false;
+    if (stop.notVia?.some((v) => names.includes(v.toLowerCase()))) return false;
   }
   return true;
 }

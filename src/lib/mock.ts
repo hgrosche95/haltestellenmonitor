@@ -63,6 +63,30 @@ export function mockDepartures(): DeparturesResponse {
         ],
         notices: [],
       },
+      {
+        label: "Derendorf S",
+        subtitle: "S-Bahn → Hbf",
+        walkMinutes: 8,
+        maxItems: 2,
+        extended: true,
+        departures: [
+          { ...dep("S6", "Köln-Nippes", 10, 2), mode: "sbahn" },
+          { ...dep("S1", "Solingen Hbf", 18), mode: "sbahn" },
+        ],
+        notices: [],
+      },
+      {
+        label: "Derendorf S",
+        subtitle: "S-Bahn → Norden",
+        walkMinutes: 8,
+        maxItems: 2,
+        extended: true,
+        departures: [
+          { ...dep("S11", "Flughafen Terminal", 12), mode: "sbahn" },
+          { ...dep("S1", "Dortmund Hbf", 17, 5), mode: "sbahn" },
+        ],
+        notices: [],
+      },
     ],
   };
 }

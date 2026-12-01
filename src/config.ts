@@ -23,6 +23,10 @@ export interface StopConfig {
    * Vergleich: enthält-Suche, ohne Groß/Kleinschreibung.
    */
   via?: string[];
+  /** Fahrten ausblenden, deren weiterer Laufweg eine dieser Haltestellen enthält */
+  notVia?: string[];
+  /** Nur diese Verkehrsmittel: tram | ubahn | bus | sbahn | train */
+  modes?: string[];
   /** Fahrten ausblenden, deren Ziel einen dieser Begriffe enthält */
   excludeDestinations?: string[];
   /**
@@ -90,6 +94,26 @@ export const STOPS: StopConfig[] = [
     lines: ["752", "754", "SB55"],
     via: ["Hauptbahnhof", "Hbf"],
     walkMinutes: 8,
+    maxItems: 2,
+    extended: true,
+  },
+  {
+    label: "Derendorf S",
+    subtitle: "S-Bahn → Hbf",
+    name: "Düsseldorf-Derendorf",
+    modes: ["sbahn"],
+    via: ["Hauptbahnhof", "Hbf"],
+    walkMinutes: 8, // TODO: Fußweg prüfen
+    maxItems: 2,
+    extended: true,
+  },
+  {
+    label: "Derendorf S",
+    subtitle: "S-Bahn → Norden",
+    name: "Düsseldorf-Derendorf",
+    modes: ["sbahn"],
+    notVia: ["Hauptbahnhof", "Hbf"],
+    walkMinutes: 8, // TODO: Fußweg prüfen
     maxItems: 2,
     extended: true,
   },
