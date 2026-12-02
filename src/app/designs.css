@@ -1928,3 +1928,58 @@ button.b-room {
   font-size: calc(var(--u) * 1.7);
   padding: calc(var(--u) * 1.3) calc(var(--u) * 2.4);
 }
+
+/* ---- Geräte-Diagnose ---- */
+.b-hint-small {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.b-link {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--muted);
+  text-decoration: underline;
+}
+.b-sheet.b-diag {
+  width: min(900px, 90vw);
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+}
+.b-diag-list {
+  overflow-y: auto;
+  margin-top: calc(var(--u) * 1.4);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.6);
+}
+.b-diag-row {
+  background: var(--bg);
+  border-radius: calc(var(--u) * 1);
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 1.1);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.2);
+  border-left: 4px solid var(--late);
+}
+.b-diag-row.shown {
+  border-left-color: var(--go);
+}
+.b-diag-row b {
+  font-size: calc(var(--u) * 1.4);
+}
+.b-diag-row small {
+  font-weight: 500;
+  color: var(--muted);
+}
+.b-diag-row span {
+  font-size: calc(var(--u) * 1.2);
+}
+.b-diag-row code {
+  font-size: calc(var(--u) * 1.05);
+  color: var(--muted);
+  word-break: break-word;
+}

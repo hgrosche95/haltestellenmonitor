@@ -14,6 +14,14 @@ import com.google.home.Id
 import com.google.home.PermissionsResultStatus
 import com.google.home.PermissionsState
 import com.google.home.google.Volume
+import com.google.home.google.GoogleTVDevice
+import com.google.home.matter.standard.FanDevice
+import com.google.home.matter.standard.GenericSwitchDevice
+import com.google.home.matter.standard.OnOffSensorDevice
+import com.google.home.matter.standard.ThermostatDevice
+import com.google.home.matter.standard.ContactSensorDevice
+import com.google.home.matter.standard.TemperatureSensorDevice
+import com.google.home.matter.standard.WindowCoveringDevice
 import com.google.home.matter.standard.ColorTemperatureLightDevice
 import com.google.home.matter.standard.ColorDimmerSwitchDevice
 import com.google.home.matter.standard.DimmableLightDevice
@@ -70,16 +78,36 @@ data class SmartDevice(
         .put("media", media)
 }
 
+/** Diagnose: was Google zu einem Gerät meldet und ob es angezeigt wird. */
+data class DeviceDiag(
+    val name: String,
+    val room: String?,
+    val types: List<String>,
+    val traits: List<String>,
+    val shown: Boolean,
+    val reason: String,
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("name", name)
+        .put("room", room ?: JSONObject.NULL)
+        .put("types", JSONArray(types))
+        .put("traits", JSONArray(traits))
+        .put("shown", shown)
+        .put("reason", reason)
+}
+
 data class SmartState(
     /** unavailable | loading | no_permission | no_home | ready | error */
     val status: String,
     val devices: List<SmartDevice> = emptyList(),
     val error: String? = null,
+    val diagnostics: List<DeviceDiag> = emptyList(),
 ) {
     fun toJson(): String = JSONObject()
         .put("status", status)
         .put("devices", JSONArray(devices.map { it.toJson() }))
         .put("error", error ?: JSONObject.NULL)
+        .put("diagnostics", JSONArray(diagnostics.map { it.toJson() }))
         .toString()
 }
 
@@ -117,6 +145,15 @@ class SmartHomeRepository(context: Context) {
                         DimmerSwitchDevice,
                         ColorDimmerSwitchDevice,
                         SpeakerDevice, // Sonos, Nest-Lautsprecher …
+                        // nur für die Diagnose, damit Google auch diese Typen meldet:
+                        GoogleTVDevice,
+                        FanDevice,
+                        GenericSwitchDevice,
+                        OnOffSensorDevice,
+                        ThermostatDevice,
+                        ContactSensorDevice,
+                        TemperatureSensorDevice,
+                        WindowCoveringDevice,
                     ),
                 ),
             ),
@@ -128,6 +165,7 @@ class SmartHomeRepository(context: Context) {
 
     private val devices = ConcurrentHashMap<String, SmartDevice>()
     private val handles = ConcurrentHashMap<String, Handle>()
+    private val diag = ConcurrentHashMap<String, DeviceDiag>()
     private var job: Job? = null
 
     /** Muss in onCreate() der Activity aufgerufen werden (vor STARTED). */
@@ -257,13 +295,25 @@ class SmartHomeRepository(context: Context) {
             combine(structure.rooms(), structure.devices()) { rooms, devs -> rooms to devs }
                 .collectLatest { (rooms, devs) ->
                     val roomNames: Map<Id, String> = rooms.associate { it.id to it.name }
-                    val relevant = devs.filter { it.has(OnOff) || it.has(MediaPlayback) || it.has(Volume) }
-                    val ids = relevant.map { it.id.id }.toSet()
+                    val ids = devs.map { it.id.id }.toSet()
                     devices.keys.retainAll(ids)
                     handles.keys.retainAll(ids)
+                    diag.keys.retainAll(ids)
+                    for (d in devs) {
+                        val relevant = d.has(OnOff) || d.has(MediaPlayback) || d.has(Volume)
+                        diag[d.id.id] = DeviceDiag(
+                            name = d.name,
+                            room = d.roomId?.let { roomNames[it] },
+                            types = emptyList(),
+                            traits = emptyList(),
+                            shown = false,
+                            reason = if (relevant) "warte auf Gerätetyp …" else "kein An/Aus und keine Wiedergabe gemeldet",
+                        )
+                    }
                     publish()
                     coroutineScope {
-                        for (d in relevant) {
+                        // alle Geräte beobachten – auch unbekannte, damit die Diagnose sie zeigt
+                        for (d in devs) {
                             launch {
                                 d.types().collect { types -> onTypes(d, types, d.roomId?.let { roomNames[it] }) }
                             }
@@ -281,6 +331,7 @@ class SmartHomeRepository(context: Context) {
         val media = traits.filterIsInstance<MediaPlayback>().firstOrNull()
         val volume = traits.filterIsInstance<Volume>().firstOrNull()
         val kind = when {
+            types.any { it is GoogleTVDevice } && types.none { it is SpeakerDevice } -> null // Fernseher nicht anzeigen
             types.any { it is SpeakerDevice } || media != null || volume != null -> "speaker"
             types.any {
                 it is OnOffLightDevice || it is DimmableLightDevice ||
@@ -293,12 +344,27 @@ class SmartHomeRepository(context: Context) {
             else -> null // TV usw. nicht anzeigen
         }
         val id = d.id.id
-        if (kind == null || (kind != "speaker" && onOff == null)) {
+        val shown = kind != null && (kind == "speaker" || onOff != null)
+        diag[id] = DeviceDiag(
+            name = d.name,
+            room = room,
+            types = types.map { it.factory.toString().substringAfterLast('.') },
+            traits = traits.map { it.factory.toString().substringAfterLast('.') },
+            shown = shown,
+            reason = when {
+                shown -> "angezeigt als ${kind}"
+                types.isEmpty() -> "Google meldet keinen bekannten Gerätetyp"
+                kind == null -> "Gerätetyp wird nicht angezeigt"
+                else -> "kein An/Aus"
+            },
+        )
+        if (!shown) {
             devices.remove(id)
             handles.remove(id)
             publish()
             return
         }
+        if (kind == null) return // nur für den Compiler (shown setzt kind voraus)
         handles[id] = Handle(onOff, level, media, volume)
         devices[id] = if (kind == "speaker") {
             SmartDevice(
@@ -337,7 +403,8 @@ class SmartHomeRepository(context: Context) {
 
     private fun publish() {
         val list = devices.values.sortedWith(compareBy({ it.room ?: "~" }, { it.name.lowercase() }))
-        _state.value = SmartState("ready", list)
+        val diagList = diag.values.sortedWith(compareBy({ !it.shown }, { it.name.lowercase() }))
+        _state.value = SmartState("ready", list, diagnostics = diagList)
     }
 
     companion object {

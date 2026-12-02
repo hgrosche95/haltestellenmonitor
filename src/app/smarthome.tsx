@@ -24,10 +24,21 @@ export interface SmartDevice {
   media?: boolean;
 }
 
+export interface DeviceDiag {
+  name: string;
+  room: string | null;
+  types: string[];
+  traits: string[];
+  shown: boolean;
+  reason: string;
+}
+
 export interface SmartState {
   status: "unavailable" | "loading" | "no_permission" | "no_home" | "ready" | "error";
   devices: SmartDevice[];
   error: string | null;
+  /** was Google zu jedem Gerät meldet (ab App-Version mit Diagnose) */
+  diagnostics?: DeviceDiag[];
 }
 
 interface HomeBridge {
@@ -162,6 +173,7 @@ export function LeaveButton({ home }: { home: SmartHome }) {
 
 export function LightsCard({ home }: { home: SmartHome }) {
   const [open, setOpen] = useState<SmartDevice | null>(null);
+  const [diagOpen, setDiagOpen] = useState(false);
   const { state, bridge } = home;
   const devices = pick(state.devices.filter((d) => d.kind !== "speaker"));
   const onCount = devices.filter((d) => d.on).length;
@@ -191,7 +203,15 @@ export function LightsCard({ home }: { home: SmartHome }) {
         </div>
       )}
       {state.error && <div className="b-sheet-error">{state.error}</div>}
-      {devices.some((d) => d.dimmable) && <div className="b-hint-small">Lange drücken: Helligkeit</div>}
+      <div className="b-hint-small">
+        {devices.some((d) => d.dimmable) ? "Lange drücken: Helligkeit" : ""}
+        {state.diagnostics && (
+          <button type="button" className="b-link" onClick={() => setDiagOpen(true)}>
+            Geräte-Diagnose
+          </button>
+        )}
+      </div>
+      {diagOpen && state.diagnostics && <DiagSheet list={state.diagnostics} onClose={() => setDiagOpen(false)} />}
 
       {open && (
         <LightSheet
@@ -260,6 +280,39 @@ export function MusicCard({ home }: { home: SmartHome }) {
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+/** Alle Geräte, die Google an die App meldet – zur Fehlersuche */
+function DiagSheet({ list, onClose }: { list: DeviceDiag[]; onClose: () => void }) {
+  return (
+    <div className="b-sheet-backdrop" onClick={onClose}>
+      <div className="b-sheet b-diag" onClick={(e) => e.stopPropagation()}>
+        <div className="b-sheet-head">
+          <div>
+            <b>Geräte-Diagnose</b>
+            <span>{list.length} Geräte von Google Home</span>
+          </div>
+          <button type="button" className="b-sheet-x" onClick={onClose} aria-label="Schließen">
+            ✕
+          </button>
+        </div>
+        <div className="b-diag-list">
+          {list.map((d, i) => (
+            <div className={`b-diag-row${d.shown ? " shown" : ""}`} key={i}>
+              <b>
+                {d.name}
+                {d.room ? <small> · {d.room}</small> : null}
+              </b>
+              <span>{d.reason}</span>
+              <code>
+                Typ: {d.types.join(", ") || "–"} · Traits: {d.traits.join(", ") || "–"}
+              </code>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
