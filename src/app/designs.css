@@ -1109,7 +1109,7 @@
   display: flex;
   flex-direction: column;
 }
-.b-lists:not(.many) .b-row {
+.b-lists .b-row {
   flex: 1;
 }
 
@@ -1221,7 +1221,7 @@
 .b-lists:not(.many) .b-card-head span {
   font-size: calc(var(--u) * 1.45);
 }
-.b-lists:not(.many) .b-row {
+.b-lists .b-row {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "top   leave"
@@ -1230,96 +1230,96 @@
   row-gap: calc(var(--u) * 0.5);
   padding: calc(var(--u) * 1.2) 0;
 }
-.b-lists:not(.many) .b-row .b-line {
+.b-lists .b-row .b-line {
   grid-area: top;
   justify-self: start;
   min-width: calc(var(--u) * 5.4);
   height: calc(var(--u) * 3.8);
   font-size: calc(var(--u) * 2);
 }
-.b-lists:not(.many) .b-row .b-dest {
+.b-lists .b-row .b-dest {
   grid-area: top;
   padding-left: calc(var(--u) * 6.6);
   font-size: calc(var(--u) * 2.5);
   line-height: calc(var(--u) * 3.8);
   display: block;
 }
-.b-lists:not(.many) .b-row .b-dest small {
+.b-lists .b-row .b-dest small {
   display: block;
   position: absolute;
   visibility: hidden;
 }
-.b-lists:not(.many) .b-row .b-meta {
+.b-lists .b-row .b-meta {
   grid-area: meta;
   font-size: calc(var(--u) * 1.7);
   color: var(--muted);
   font-weight: 500;
 }
-.b-lists:not(.many) .b-row .b-leave {
+.b-lists .b-row .b-leave {
   grid-area: leave;
   font-size: calc(var(--u) * 1.5);
   font-weight: 600;
 }
-.b-lists:not(.many) .b-row .b-leave b {
+.b-lists .b-row .b-leave b {
   font-size: calc(var(--u) * 6);
   line-height: 0.95;
   letter-spacing: -0.03em;
 }
-.b-lists:not(.many) .b-row .b-leave b::after {
+.b-lists .b-row .b-leave b::after {
   font-size: calc(var(--u) * 1.6);
 }
-.b-lists:not(.many) .b-row.go .b-leave {
+.b-lists .b-row.go .b-leave {
   font-size: calc(var(--u) * 2.6);
 }
 .b-meta {
   display: none;
 }
-.b-lists:not(.many) .b-meta {
+.b-lists .b-meta {
   display: block;
 }
 
 /* ---- B: Zeilen-Layout v2 – Ziel volle Breite, darunter Abfahrt | Los in ---- */
-.b-lists:not(.many) .b-row {
+.b-lists .b-row {
   grid-template-areas:
     "top   top"
     "meta  leave";
   align-items: end;
   row-gap: calc(var(--u) * 0.4);
 }
-.b-lists:not(.many) .b-row .b-dest {
+.b-lists .b-row .b-dest {
   font-size: calc(var(--u) * 2.4);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.b-lists:not(.many) .b-row .b-meta {
+.b-lists .b-row .b-meta {
   align-self: center;
   font-size: calc(var(--u) * 1.6);
 }
-.b-lists:not(.many) .b-row .b-leave {
+.b-lists .b-row .b-leave {
   flex-direction: row;
   align-items: baseline;
   gap: calc(var(--u) * 0.5);
   font-size: calc(var(--u) * 1.7);
 }
-.b-lists:not(.many) .b-row .b-leave b {
+.b-lists .b-row .b-leave b {
   font-size: calc(var(--u) * 4.4);
 }
-.b-lists:not(.many) .b-row .b-leave b::after {
+.b-lists .b-row .b-leave b::after {
   font-size: calc(var(--u) * 1.7);
   margin-left: 0.15em;
 }
-.b-lists:not(.many) .b-row .b-line {
+.b-lists .b-row .b-line {
   min-width: calc(var(--u) * 4.6);
   height: calc(var(--u) * 3.2);
   font-size: calc(var(--u) * 1.7);
 }
-.b-lists:not(.many) .b-row .b-dest {
+.b-lists .b-row .b-dest {
   padding-left: calc(var(--u) * 5.6);
   line-height: calc(var(--u) * 3.2);
   font-size: calc(var(--u) * 2.15);
 }
-.b-lists:not(.many) .b-row .b-meta {
+.b-lists .b-row .b-meta {
   white-space: nowrap;
   font-size: calc(var(--u) * 1.7);
 }
@@ -1331,6 +1331,50 @@
 .dB[data-theme="dark"] .b-line.m-ubahn {
   background: #4a5059;
 }
-.b-lists:not(.many) .b-row .b-leave {
+.b-lists .b-row .b-leave {
   padding-left: calc(var(--u) * 1);
+}
+
+/* ---- B: erweiterte Ansicht – volle Breite, 3×2 ---- */
+.dB.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dB.wide .b-side {
+  display: none;
+}
+.b-lists.many .b-card {
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--u) * 1.4) calc(var(--u) * 1.8);
+}
+.b-lists.many .b-row {
+  flex: 1;
+}
+.b-lists.many .b-row .b-dest {
+  font-size: calc(var(--u) * 2);
+}
+.b-lists.many .b-row .b-leave b {
+  font-size: calc(var(--u) * 3.6);
+}
+.b-mini-clock {
+  font-weight: 800;
+  margin-right: 1em;
+  color: var(--text);
+}
+/* Linie + Ziel als Flex-Zeile, damit breite Linienschilder (SB55) nicht überlappen */
+.b-lists .b-row .b-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 1.1);
+  min-width: 0;
+}
+.b-lists .b-row .b-top .b-line {
+  grid-area: auto;
+  flex: none;
+}
+.b-lists .b-row .b-top .b-dest {
+  grid-area: auto;
+  padding-left: 0;
+  min-width: 0;
 }

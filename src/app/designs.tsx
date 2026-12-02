@@ -280,7 +280,7 @@ function DesignB({ vm }: { vm: ViewModel }) {
   const hero = all.sort((x, y) => x.d.leaveMins - y.d.leaveMins)[0];
 
   return (
-    <main className="dB" data-theme={vm.theme}>
+    <main className={`dB${many ? " wide" : ""}`} data-theme={vm.theme}>
       <section className="b-main">
         {hero && !many && (
           <div className={`b-hero ${hero.d.state}`}>
@@ -318,6 +318,7 @@ function DesignB({ vm }: { vm: ViewModel }) {
               </div>
               {prepare(st, vm.now).map((d) => (
                 <div className={`b-row ${d.state}`} key={d.key}>
+                  <span className="b-top">
                   <span className={`b-line m-${d.mode}`}>{d.line}</span>
                   <span className="b-dest">
                     {d.destination}
@@ -325,6 +326,7 @@ function DesignB({ vm }: { vm: ViewModel }) {
                       {d.cancelled ? "fällt aus" : `Abfahrt ${d.depClock}`}
                       {d.delay ? <b className="late"> +{d.delay}</b> : null}
                     </small>
+                  </span>
                   </span>
                   <span className="b-meta">
                     {d.cancelled ? (
@@ -343,7 +345,13 @@ function DesignB({ vm }: { vm: ViewModel }) {
             </div>
           ))}
         </div>
-        <MoreButton vm={vm} className="b-more" />
+        {many ? (
+          <button className="b-more" onClick={vm.toggleExtended}>
+            <span className="b-mini-clock">{fmtTime(vm.now)}</span>Weniger anzeigen
+          </button>
+        ) : (
+          <MoreButton vm={vm} className="b-more" />
+        )}
       </section>
 
       <aside className="b-side">

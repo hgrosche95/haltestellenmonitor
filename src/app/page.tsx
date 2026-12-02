@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ design?: string }> }) {
   const { design } = await searchParams;
-  const d = design === "a" || design === "b" || design === "c" ? design : undefined;
+  // Standard ist Entwurf B ("Widgets"); ?design=classic zeigt die alte LED-Ansicht
+  const d = design === "classic" ? undefined : design === "a" || design === "c" ? design : "b";
   return <Board refresh={REFRESH} umbrellaThreshold={UMBRELLA_THRESHOLD} extendedTimeout={EXTENDED_VIEW_TIMEOUT} sleep={SLEEP} mock={isMock()} design={d} />;
 }
