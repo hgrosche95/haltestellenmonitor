@@ -207,6 +207,18 @@ export const REFRESH = {
 
 export const TIMEZONE = "Europe/Berlin";
 
+/**
+ * tado X: angezeigte Räume (Name wie in der tado-App) in dieser Reihenfolge.
+ * Leer = alle Räume.
+ */
+export const TADO = {
+  rooms: ["Wohnzimmer", "Büro", "Schlafzimmer", "Küche"],
+  /** Raumdaten höchstens so oft bei tado abfragen (Cache auf dem Server) */
+  cacheMs: 15 * 60_000,
+  /** Sicherheitsgrenze pro Tag (tado erlaubt ohne Abo 100 Anfragen) */
+  dailyBudget: 80,
+};
+
 /** EFA-Endpunkt des VRR (inoffiziell, öffentlich genutzt) */
 export const EFA_BASE_URL = "https://efa.vrr.de/vrr";
 

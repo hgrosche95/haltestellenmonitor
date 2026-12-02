@@ -384,13 +384,14 @@ function DesignB({ vm }: { vm: ViewModel }) {
           <div className="b-card b-climate">
             <div className="b-climate-head">
               <b>Raumklima</b>
-              <span>{vm.climate.presence === "AWAY" ? "Abwesend" : "Zuhause"}</span>
+              {vm.climate.presence && <span>{vm.climate.presence === "AWAY" ? "Abwesend" : "Zuhause"}</span>}
+              {!vm.climate.presence && vm.climate.updatedAt && <span>Stand {fmtTime(Date.parse(vm.climate.updatedAt))}</span>}
             </div>
             <div className="b-rooms">
               {vm.climate.rooms.map((r) => (
                 <div className={`b-room${r.heatingPower > 0 ? " heating" : ""}${r.target === undefined ? " off" : ""}`} key={r.name}>
                   <span className="b-room-name">{r.name}</span>
-                  <span className="b-room-temp">{r.temperature.toFixed(1).replace(".", ",")}°</span>
+                  <span className="b-room-temp">{Number.isFinite(r.temperature) ? `${r.temperature.toFixed(1).replace(".", ",")}°` : "–"}</span>
                   <span className="b-room-meta">
                     {r.note ? r.note : r.target === undefined ? "aus" : r.heatingPower > 0 ? `heizt auf ${r.target}°` : `Soll ${r.target}°`}
                   </span>

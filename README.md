@@ -60,3 +60,12 @@ Google Calendar → Einstellungen → Kalender auswählen → **„Privatadresse
 ## Hinweis zur Datenquelle
 
 Die EFA-Schnittstelle (`efa.vrr.de`) ist öffentlich nutzbar, aber nicht offiziell dokumentiert. Bitte moderat abfragen (Standard: alle 30 s). Feldnamen werden defensiv gelesen; falls sich das Format ändert, ist `src/lib/efa.ts` die einzige Stelle zum Anpassen.
+
+## tado X (Raumklima)
+
+1. **Speicher anlegen:** Vercel → Projekt → *Storage* → *Create Database* → **Upstash for Redis** (kostenloser Plan) → mit dem Projekt verbinden. Vercel setzt die Umgebungsvariablen automatisch.
+2. **Zugangsschutz:** Unter *Settings → Environment Variables* `ACCESS_KEY` mit einem eigenen geheimen Wert anlegen, dann neu deployen.
+3. **Verbinden:** `https://<deine-app>/setup/tado?key=<ACCESS_KEY>` öffnen → „Mit tado verbinden“ → Code auf der tado-Seite bestätigen.
+4. **Tablet:** Monitor einmalig mit `?key=<ACCESS_KEY>` öffnen – danach merkt sich das Gerät den Zugang.
+
+Räume und Abfrage-Budget stehen in `src/config.ts` (`TADO`). Die Raumdaten werden auf dem Server 15 min zwischengespeichert; zusätzlich gilt ein Tageslimit von 80 Abfragen (tado erlaubt ohne Abo 100). Prüfen: `/api/tado/status` bzw. `/api/tado/status?test=1` (kostet eine Abfrage).
