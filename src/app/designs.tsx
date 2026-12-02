@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { SmartHomeCard } from "./smarthome";
 import type { CalendarEvent, ClimateResponse, ClimateRoom, Departure, StopBoard, WeatherResponse } from "@/lib/types";
 
 const TZ = "Europe/Berlin";
@@ -410,6 +411,8 @@ function DesignB({ vm }: { vm: ViewModel }) {
             </div>
           </div>
         )}
+
+        <SmartHomeCard />
 
         <div className="b-card b-cal">
           <div className="b-cal-title">Termine</div>

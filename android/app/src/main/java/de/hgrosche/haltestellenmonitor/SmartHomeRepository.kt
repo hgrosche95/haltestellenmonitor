@@ -1,0 +1,252 @@
+package de.hgrosche.haltestellenmonitor
+
+import android.content.Context
+import android.util.Log
+import androidx.activity.ComponentActivity
+import com.google.home.DeviceType
+import com.google.home.FactoryRegistry
+import com.google.home.Home
+import com.google.home.HomeClient
+import com.google.home.HomeConfig
+import com.google.home.HomeDevice
+import com.google.home.HomeException
+import com.google.home.Id
+import com.google.home.PermissionsResultStatus
+import com.google.home.PermissionsState
+import com.google.home.matter.standard.ColorTemperatureLightDevice
+import com.google.home.matter.standard.DimmableLightDevice
+import com.google.home.matter.standard.ExtendedColorLightDevice
+import com.google.home.matter.standard.LevelControl
+import com.google.home.matter.standard.LevelControlTrait
+import com.google.home.matter.standard.OnOff
+import com.google.home.matter.standard.OnOffLightDevice
+import com.google.home.matter.standard.OnOffPluginUnitDevice
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Ein Gerät, wie es die Web-Oberfläche sieht. */
+data class SmartDevice(
+    val id: String,
+    val name: String,
+    val room: String?,
+    val kind: String, // "light" | "plug"
+    val on: Boolean?,
+    val level: Int?, // 0–100, nur bei dimmbaren Lampen
+) {
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id)
+        .put("name", name)
+        .put("room", room ?: JSONObject.NULL)
+        .put("kind", kind)
+        .put("on", on ?: JSONObject.NULL)
+        .put("level", level ?: JSONObject.NULL)
+        .put("dimmable", level != null)
+}
+
+data class SmartState(
+    /** unavailable | loading | no_permission | no_home | ready | error */
+    val status: String,
+    val devices: List<SmartDevice> = emptyList(),
+    val error: String? = null,
+) {
+    fun toJson(): String = JSONObject()
+        .put("status", status)
+        .put("devices", JSONArray(devices.map { it.toJson() }))
+        .put("error", error ?: JSONObject.NULL)
+        .toString()
+}
+
+/**
+ * Liest Lampen und Steckdosen aus Google Home (Device + Structure API)
+ * und schaltet sie. Der Zustand kommt live über Flows zurück.
+ */
+class SmartHomeRepository(context: Context) {
+
+    private class Handle(val onOff: OnOff, val level: LevelControl?)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val client: HomeClient? = runCatching {
+        Home.getClient(
+            context.applicationContext,
+            HomeConfig(
+                coroutineContext = Dispatchers.IO,
+                factoryRegistry = FactoryRegistry(
+                    traits = listOf(OnOff, LevelControl),
+                    types = listOf(
+                        OnOffLightDevice,
+                        DimmableLightDevice,
+                        ColorTemperatureLightDevice,
+                        ExtendedColorLightDevice,
+                        OnOffPluginUnitDevice,
+                    ),
+                ),
+            ),
+        )
+    }.onFailure { Log.e(TAG, "Home-Client nicht verfügbar", it) }.getOrNull()
+
+    private val _state = MutableStateFlow(SmartState(if (client == null) "unavailable" else "loading"))
+    val state: StateFlow<SmartState> = _state.asStateFlow()
+
+    private val devices = ConcurrentHashMap<String, SmartDevice>()
+    private val handles = ConcurrentHashMap<String, Handle>()
+    private var job: Job? = null
+
+    /** Muss in onCreate() der Activity aufgerufen werden (vor STARTED). */
+    fun registerActivity(activity: ComponentActivity) {
+        client?.registerActivityResultCallerForPermissions(activity)
+    }
+
+    fun start() {
+        val c = client ?: return
+        if (job != null) return
+        job = scope.launch {
+            c.hasPermissions().collectLatest { p ->
+                when (p) {
+                    PermissionsState.GRANTED -> observeHome(c)
+                    PermissionsState.PERMISSIONS_STATE_UNINITIALIZED -> Unit
+                    else -> _state.value = SmartState("no_permission")
+                }
+            }
+        }
+    }
+
+    /** Startet den Google-Dialog „Zugriff auf Zuhause erlauben“. */
+    fun requestAccess() {
+        val c = client ?: return
+        scope.launch(Dispatchers.Main) {
+            try {
+                val result = c.requestPermissions()
+                if (result.status != PermissionsResultStatus.SUCCESS) {
+                    Log.w(TAG, "Berechtigung: ${result.status} ${result.errorMessage}")
+                }
+            } catch (e: HomeException) {
+                _state.update { it.copy(status = "error", error = e.message) }
+            }
+        }
+    }
+
+    fun setOn(id: String, on: Boolean) {
+        val h = handles[id] ?: return
+        optimistic(id) { it.copy(on = on) }
+        scope.launch {
+            try {
+                if (on) h.onOff.on() else h.onOff.off()
+            } catch (e: HomeException) {
+                fail(e)
+            }
+        }
+    }
+
+    fun setLevel(id: String, percent: Int) {
+        val h = handles[id] ?: return
+        val level = h.level ?: return setOn(id, percent > 0)
+        val p = percent.coerceIn(1, 100)
+        optimistic(id) { it.copy(on = true, level = p) }
+        scope.launch {
+            try {
+                level.moveToLevelWithOnOff(
+                    level = (p * 254 / 100).coerceIn(1, 254).toUByte(),
+                    transitionTime = null,
+                    optionsMask = LevelControlTrait.OptionsBitmap(),
+                    optionsOverride = LevelControlTrait.OptionsBitmap(),
+                )
+            } catch (e: HomeException) {
+                fail(e)
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------
+
+    private suspend fun observeHome(c: HomeClient) {
+        _state.update { it.copy(status = "loading", error = null) }
+        c.structures().collectLatest { structures ->
+            // Es wird nur ein Zuhause freigegeben (Auswahl im Google-Dialog)
+            val structure = structures.firstOrNull()
+            if (structure == null) {
+                _state.value = SmartState("no_home")
+                return@collectLatest
+            }
+            combine(structure.rooms(), structure.devices()) { rooms, devs -> rooms to devs }
+                .collectLatest { (rooms, devs) ->
+                    val roomNames: Map<Id, String> = rooms.associate { it.id to it.name }
+                    val relevant = devs.filter { it.has(OnOff) }
+                    val ids = relevant.map { it.id.id }.toSet()
+                    devices.keys.retainAll(ids)
+                    handles.keys.retainAll(ids)
+                    publish()
+                    coroutineScope {
+                        for (d in relevant) {
+                            launch {
+                                d.types().collect { types -> onTypes(d, types, d.roomId?.let { roomNames[it] }) }
+                            }
+                        }
+                    }
+                }
+        }
+    }
+
+    private fun onTypes(d: HomeDevice, types: Set<DeviceType>, room: String?) {
+        val kind = when {
+            types.any { it is OnOffPluginUnitDevice } -> "plug"
+            types.any {
+                it is OnOffLightDevice || it is DimmableLightDevice ||
+                    it is ColorTemperatureLightDevice || it is ExtendedColorLightDevice
+            } -> "light"
+            else -> null // Lautsprecher, TV usw. nicht anzeigen
+        }
+        val traits = types.flatMap { it.traits() }
+        val onOff = traits.filterIsInstance<OnOff>().firstOrNull()
+        val id = d.id.id
+        if (kind == null || onOff == null) {
+            devices.remove(id)
+            handles.remove(id)
+            publish()
+            return
+        }
+        val level = traits.filterIsInstance<LevelControl>().firstOrNull()
+        handles[id] = Handle(onOff, level)
+        devices[id] = SmartDevice(
+            id = id,
+            name = d.name,
+            room = room,
+            kind = kind,
+            on = onOff.onOff,
+            level = level?.currentLevel?.toInt()?.let { (it * 100 + 127) / 254 }?.coerceIn(0, 100),
+        )
+        publish()
+    }
+
+    private fun optimistic(id: String, change: (SmartDevice) -> SmartDevice) {
+        devices.computeIfPresent(id) { _, d -> change(d) }
+        publish()
+    }
+
+    private fun fail(e: HomeException) {
+        Log.w(TAG, "Befehl fehlgeschlagen", e)
+        _state.update { it.copy(error = e.message ?: "Befehl fehlgeschlagen") }
+    }
+
+    private fun publish() {
+        val list = devices.values.sortedWith(compareBy({ it.room ?: "~" }, { it.name.lowercase() }))
+        _state.value = SmartState("ready", list)
+    }
+
+    companion object {
+        private const val TAG = "SmartHome"
+    }
+}

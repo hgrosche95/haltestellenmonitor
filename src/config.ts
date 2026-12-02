@@ -219,6 +219,16 @@ export const TADO = {
   dailyBudget: 80,
 };
 
+/**
+ * Lampen & Steckdosen aus Google Home (nur in der Android-App sichtbar).
+ * devices: Gerätenamen wie in der Google-Home-App, in dieser Reihenfolge.
+ * Leer = alle Lampen und Steckdosen (höchstens `max`).
+ */
+export const SMART_HOME = {
+  devices: [] as string[],
+  max: 3, // eine Reihe – sonst wird es in der Seitenspalte zu eng für die Termine
+};
+
 /** EFA-Endpunkt des VRR (inoffiziell, öffentlich genutzt) */
 export const EFA_BASE_URL = "https://efa.vrr.de/vrr";
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Haltestellenschild: Kreis mit "H" auf einem Mast -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M51,58h6v24h-6z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,26a16,16 0,1 1,0 32a16,16 0,1 1,0 -32z" />
+    <path
+        android:fillColor="#FF1F6FEB"
+        android:pathData="M47,33h4v7h6v-7h4v18h-4v-7h-6v7h-4z" />
+</vector>

@@ -215,6 +215,15 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
 function useFullyScreen(asleep: boolean) {
   const saved = useRef<number | null>(null);
   useEffect(() => {
+    // eigene Android-App
+    if (window.Kiosk) {
+      try {
+        window.Kiosk.setDimmed(asleep);
+      } catch {
+        /* Brücke nicht verfügbar */
+      }
+      return;
+    }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const fully = (window as any).fully;
     if (!fully?.setScreenBrightness) return;

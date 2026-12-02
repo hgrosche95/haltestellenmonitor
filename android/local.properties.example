@@ -1,0 +1,5 @@
+# Kopieren nach local.properties (wird nicht eingecheckt) und anpassen.
+# sdk.dir setzt Android Studio automatisch.
+
+# Adresse der Anzeige inkl. Zugangsschlüssel (Sonderzeichen URL-kodieren)
+MONITOR_URL=https://haltestellenmonitorapp.vercel.app/?key=DEIN-PASSWORT

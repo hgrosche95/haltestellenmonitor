@@ -49,6 +49,10 @@ Google Calendar → Einstellungen → Kalender auswählen → **„Privatadresse
 
 **Selbst gehostet (Pi/Server):** `npm run build && npm start` (Port 3000), oder per Docker mit einem Node-22-Image.
 
+## Android-App mit Google Home (Lampen & Steckdosen)
+
+Statt Fully Kiosk gibt es unter `android/` eine eigene App: Vollbild, Start nach dem Einschalten, und sie steuert die Geräte aus Google Home. Einrichtung: [docs/android-app.md](docs/android-app.md).
+
 ## Tablet (Fully Kiosk Browser)
 
 1. Fully Kiosk Browser installieren (Fire-Tablets: APK von fully-kiosk.com)
