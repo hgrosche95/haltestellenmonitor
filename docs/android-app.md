@@ -40,7 +40,7 @@ Das SDK liegt nicht im normalen Google-Maven-Repo.
 3. Entpacke den darin enthaltenen Ordner `com` nach `~/.m2/repository/`.
    - Windows: `C:\Users\<Name>\.m2\repository\com\...`
    - Danach gibt es `~/.m2/repository/com/google/android/gms/play-services-home/<Version>/`.
-4. Prüfe die Versionsnummer im Ordnernamen. Weicht sie von `17.1.0` ab, passe
+4. Prüfe die Versionsnummer im Ordnernamen. Weicht sie von `17.12.0` ab, passe
    sie in `android/app/build.gradle.kts` an (beide Zeilen `play-services-home…`).
 
 ## 3. Projekt öffnen und Adresse eintragen
