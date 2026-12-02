@@ -14,12 +14,16 @@ import com.google.home.Id
 import com.google.home.PermissionsResultStatus
 import com.google.home.PermissionsState
 import com.google.home.matter.standard.ColorTemperatureLightDevice
+import com.google.home.matter.standard.ColorDimmerSwitchDevice
 import com.google.home.matter.standard.DimmableLightDevice
+import com.google.home.matter.standard.DimmablePlugInUnitDevice
+import com.google.home.matter.standard.DimmerSwitchDevice
 import com.google.home.matter.standard.ExtendedColorLightDevice
 import com.google.home.matter.standard.LevelControl
 import com.google.home.matter.standard.LevelControlTrait
 import com.google.home.matter.standard.OnOff
 import com.google.home.matter.standard.OnOffLightDevice
+import com.google.home.matter.standard.OnOffLightSwitchDevice
 import com.google.home.matter.standard.OnOffPluginUnitDevice
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
@@ -92,6 +96,11 @@ class SmartHomeRepository(context: Context) {
                         ColorTemperatureLightDevice,
                         ExtendedColorLightDevice,
                         OnOffPluginUnitDevice,
+                        DimmablePlugInUnitDevice,
+                        // Cloud-Geräte (z. B. Tuya/LSC) melden Steckdosen teils als Schalter
+                        OnOffLightSwitchDevice,
+                        DimmerSwitchDevice,
+                        ColorDimmerSwitchDevice,
                     ),
                 ),
             ),
@@ -201,15 +210,19 @@ class SmartHomeRepository(context: Context) {
     }
 
     private fun onTypes(d: HomeDevice, types: Set<DeviceType>, room: String?) {
+        val traits = types.flatMap { it.traits() }
+        Log.i(TAG, "Gerät \"${d.name}\": Typen=${types.map { it.factory }} Traits=${traits.map { it.factory }}")
         val kind = when {
-            types.any { it is OnOffPluginUnitDevice } -> "plug"
             types.any {
                 it is OnOffLightDevice || it is DimmableLightDevice ||
                     it is ColorTemperatureLightDevice || it is ExtendedColorLightDevice
             } -> "light"
+            types.any {
+                it is OnOffPluginUnitDevice || it is DimmablePlugInUnitDevice ||
+                    it is OnOffLightSwitchDevice || it is DimmerSwitchDevice || it is ColorDimmerSwitchDevice
+            } -> "plug"
             else -> null // Lautsprecher, TV usw. nicht anzeigen
         }
-        val traits = types.flatMap { it.traits() }
         val onOff = traits.filterIsInstance<OnOff>().firstOrNull()
         val id = d.id.id
         if (kind == null || onOff == null) {
