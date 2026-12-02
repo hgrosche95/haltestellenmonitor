@@ -17,7 +17,7 @@ const K = {
   access: "tado:access",
   home: "tado:home",
   device: "tado:device",
-  cache: "tado:rooms",
+  cache: "tado:rooms:v2",
   budget: (day: string) => `tado:budget:${day}`,
 };
 
@@ -157,7 +157,8 @@ export function mapRooms(raw: any): ClimateRoom[] {
     const power = String(r?.setting?.power ?? "").toUpperCase();
     const target = r?.setting?.temperature?.value ?? r?.setting?.temperature?.celsius;
     const open = r?.openWindow && (r.openWindow.activated ?? r.openWindow.detected ?? true);
-    const name = String(r?.name ?? r?.roomName ?? "?");
+    // tado-Raumnamen können überzählige Leerzeichen enthalten (z. B. "Schlafzimmer ")
+    const name = String(r?.name ?? r?.roomName ?? "?").replace(/\s+/g, " ").trim();
     return {
       _name: name,
       name,
@@ -171,7 +172,7 @@ export function mapRooms(raw: any): ClimateRoom[] {
   const wanted = TADO.rooms;
   const picked = wanted.length
     ? wanted
-        .map((w) => rooms.find((r) => r._name.toLowerCase() === w.toLowerCase()))
+        .map((w) => rooms.find((r) => r._name.toLowerCase() === w.trim().toLowerCase()))
         .filter((r): r is NonNullable<typeof r> => Boolean(r))
     : rooms;
   return picked.map(({ _name: _unused, ...r }) => r);
