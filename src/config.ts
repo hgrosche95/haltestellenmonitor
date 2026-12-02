@@ -220,14 +220,14 @@ export const TADO = {
 };
 
 /**
- * Lampen & Steckdosen aus Google Home (nur in der Android-App sichtbar).
- * devices: Gerätenamen wie in der Google-Home-App, in dieser Reihenfolge.
- * Leer = alle Lampen und Steckdosen (höchstens `max`).
+ * Lampen, Steckdosen & Lautsprecher aus Google Home (nur in der Android-App).
+ * devices: Lampen/Steckdosen wie in der Google-Home-App benannt, in dieser
+ * Reihenfolge. Leer = alle (höchstens `max`). Lautsprecher erscheinen immer.
  */
 export const SMART_HOME = {
   devices: [] as string[],
-  max: 3, // eine Reihe – sonst wird es in der Seitenspalte zu eng für die Termine
-  /** „Ich gehe“ schaltet alle Lampen/Steckdosen aus – außer diesen (z. B. Router, Kühlschrank) */
+  max: 12, // auf der Zuhause-Seite ist Platz für mehrere Reihen
+  /** „Ich gehe“ schaltet alle Lampen/Steckdosen aus und pausiert Musik – außer diesen (z. B. Router) */
   keepOnWhenLeaving: [] as string[],
 };
 

@@ -13,6 +13,7 @@ import com.google.home.HomeException
 import com.google.home.Id
 import com.google.home.PermissionsResultStatus
 import com.google.home.PermissionsState
+import com.google.home.google.Volume
 import com.google.home.matter.standard.ColorTemperatureLightDevice
 import com.google.home.matter.standard.ColorDimmerSwitchDevice
 import com.google.home.matter.standard.DimmableLightDevice
@@ -21,10 +22,13 @@ import com.google.home.matter.standard.DimmerSwitchDevice
 import com.google.home.matter.standard.ExtendedColorLightDevice
 import com.google.home.matter.standard.LevelControl
 import com.google.home.matter.standard.LevelControlTrait
+import com.google.home.matter.standard.MediaPlayback
+import com.google.home.matter.standard.MediaPlaybackTrait
 import com.google.home.matter.standard.OnOff
 import com.google.home.matter.standard.OnOffLightDevice
 import com.google.home.matter.standard.OnOffLightSwitchDevice
 import com.google.home.matter.standard.OnOffPluginUnitDevice
+import com.google.home.matter.standard.SpeakerDevice
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,9 +50,12 @@ data class SmartDevice(
     val id: String,
     val name: String,
     val room: String?,
-    val kind: String, // "light" | "plug"
+    val kind: String, // "light" | "plug" | "speaker"
     val on: Boolean?,
     val level: Int?, // 0–100, nur bei dimmbaren Lampen
+    val playing: Boolean? = null, // nur Lautsprecher
+    val volume: Int? = null, // 0–100, nur Lautsprecher
+    val media: Boolean = false, // Wiedergabe steuerbar (Play/Pause/Weiter)
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -57,7 +64,10 @@ data class SmartDevice(
         .put("kind", kind)
         .put("on", on ?: JSONObject.NULL)
         .put("level", level ?: JSONObject.NULL)
-        .put("dimmable", level != null)
+        .put("dimmable", kind != "speaker" && level != null)
+        .put("playing", playing ?: JSONObject.NULL)
+        .put("volume", volume ?: JSONObject.NULL)
+        .put("media", media)
 }
 
 data class SmartState(
@@ -79,7 +89,12 @@ data class SmartState(
  */
 class SmartHomeRepository(context: Context) {
 
-    private class Handle(val onOff: OnOff, val level: LevelControl?)
+    private class Handle(
+        val onOff: OnOff?,
+        val level: LevelControl?,
+        val media: MediaPlayback? = null,
+        val volume: Volume? = null,
+    )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -89,7 +104,7 @@ class SmartHomeRepository(context: Context) {
             HomeConfig(
                 coroutineContext = Dispatchers.IO,
                 factoryRegistry = FactoryRegistry(
-                    traits = listOf(OnOff, LevelControl),
+                    traits = listOf(OnOff, LevelControl, MediaPlayback, Volume),
                     types = listOf(
                         OnOffLightDevice,
                         DimmableLightDevice,
@@ -101,6 +116,7 @@ class SmartHomeRepository(context: Context) {
                         OnOffLightSwitchDevice,
                         DimmerSwitchDevice,
                         ColorDimmerSwitchDevice,
+                        SpeakerDevice, // Sonos, Nest-Lautsprecher …
                     ),
                 ),
             ),
@@ -150,10 +166,11 @@ class SmartHomeRepository(context: Context) {
 
     fun setOn(id: String, on: Boolean) {
         val h = handles[id] ?: return
+        val onOff = h.onOff ?: return
         optimistic(id) { it.copy(on = on) }
         scope.launch {
             try {
-                if (on) h.onOff.on() else h.onOff.off()
+                if (on) onOff.on() else onOff.off()
             } catch (e: HomeException) {
                 fail(e)
             }
@@ -179,6 +196,53 @@ class SmartHomeRepository(context: Context) {
         }
     }
 
+    /** Lautsprecher: Wiedergabe starten/anhalten */
+    fun setPlaying(id: String, play: Boolean) {
+        val media = handles[id]?.media ?: return
+        optimistic(id) { it.copy(playing = play) }
+        scope.launch {
+            try {
+                if (play) media.play() else media.pause()
+            } catch (e: HomeException) {
+                fail(e)
+            }
+        }
+    }
+
+    /** Lautsprecher: nächster (+1) bzw. vorheriger (-1) Titel */
+    fun skip(id: String, direction: Int) {
+        val media = handles[id]?.media ?: return
+        scope.launch {
+            try {
+                if (direction >= 0) media.next() else media.previous()
+            } catch (e: HomeException) {
+                fail(e)
+            }
+        }
+    }
+
+    /** Lautsprecher: Lautstärke 0–100 */
+    fun setVolume(id: String, percent: Int) {
+        val h = handles[id] ?: return
+        val p = percent.coerceIn(0, 100)
+        optimistic(id) { it.copy(volume = p) }
+        scope.launch {
+            try {
+                when {
+                    h.volume != null -> h.volume.moveToVolume(p.toUByte())
+                    h.level != null -> h.level.moveToLevelWithOnOff(
+                        level = p.toUByte(),
+                        transitionTime = null,
+                        optionsMask = LevelControlTrait.OptionsBitmap(),
+                        optionsOverride = LevelControlTrait.OptionsBitmap(),
+                    )
+                }
+            } catch (e: HomeException) {
+                fail(e)
+            }
+        }
+    }
+
     // ---------------------------------------------------------------
 
     private suspend fun observeHome(c: HomeClient) {
@@ -193,7 +257,7 @@ class SmartHomeRepository(context: Context) {
             combine(structure.rooms(), structure.devices()) { rooms, devs -> rooms to devs }
                 .collectLatest { (rooms, devs) ->
                     val roomNames: Map<Id, String> = rooms.associate { it.id to it.name }
-                    val relevant = devs.filter { it.has(OnOff) }
+                    val relevant = devs.filter { it.has(OnOff) || it.has(MediaPlayback) || it.has(Volume) }
                     val ids = relevant.map { it.id.id }.toSet()
                     devices.keys.retainAll(ids)
                     handles.keys.retainAll(ids)
@@ -212,7 +276,12 @@ class SmartHomeRepository(context: Context) {
     private fun onTypes(d: HomeDevice, types: Set<DeviceType>, room: String?) {
         val traits = types.flatMap { it.traits() }
         Log.i(TAG, "Gerät \"${d.name}\": Typen=${types.map { it.factory }} Traits=${traits.map { it.factory }}")
+        val onOff = traits.filterIsInstance<OnOff>().firstOrNull()
+        val level = traits.filterIsInstance<LevelControl>().firstOrNull()
+        val media = traits.filterIsInstance<MediaPlayback>().firstOrNull()
+        val volume = traits.filterIsInstance<Volume>().firstOrNull()
         val kind = when {
+            types.any { it is SpeakerDevice } || media != null || volume != null -> "speaker"
             types.any {
                 it is OnOffLightDevice || it is DimmableLightDevice ||
                     it is ColorTemperatureLightDevice || it is ExtendedColorLightDevice
@@ -221,26 +290,38 @@ class SmartHomeRepository(context: Context) {
                 it is OnOffPluginUnitDevice || it is DimmablePlugInUnitDevice ||
                     it is OnOffLightSwitchDevice || it is DimmerSwitchDevice || it is ColorDimmerSwitchDevice
             } -> "plug"
-            else -> null // Lautsprecher, TV usw. nicht anzeigen
+            else -> null // TV usw. nicht anzeigen
         }
-        val onOff = traits.filterIsInstance<OnOff>().firstOrNull()
         val id = d.id.id
-        if (kind == null || onOff == null) {
+        if (kind == null || (kind != "speaker" && onOff == null)) {
             devices.remove(id)
             handles.remove(id)
             publish()
             return
         }
-        val level = traits.filterIsInstance<LevelControl>().firstOrNull()
-        handles[id] = Handle(onOff, level)
-        devices[id] = SmartDevice(
-            id = id,
-            name = d.name,
-            room = room,
-            kind = kind,
-            on = onOff.onOff,
-            level = level?.currentLevel?.toInt()?.let { (it * 100 + 127) / 254 }?.coerceIn(0, 100),
-        )
+        handles[id] = Handle(onOff, level, media, volume)
+        devices[id] = if (kind == "speaker") {
+            SmartDevice(
+                id = id,
+                name = d.name,
+                room = room,
+                kind = kind,
+                on = onOff?.onOff,
+                level = null,
+                playing = media?.currentState?.let { it == MediaPlaybackTrait.PlaybackStateEnum.Playing },
+                volume = volume?.currentVolumePercent?.toInt() ?: level?.currentLevel?.toInt()?.coerceIn(0, 100),
+                media = media != null,
+            )
+        } else {
+            SmartDevice(
+                id = id,
+                name = d.name,
+                room = room,
+                kind = kind,
+                on = onOff?.onOff,
+                level = level?.currentLevel?.toInt()?.let { (it * 100 + 127) / 254 }?.coerceIn(0, 100),
+            )
+        }
         publish()
     }
 

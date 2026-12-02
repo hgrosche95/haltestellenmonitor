@@ -1680,3 +1680,230 @@ button.b-room {
   background: var(--late);
   color: #fff;
 }
+
+/* =====================================================================
+ * B – zwei Seiten: Abfahrten | Zuhause (wischen)
+ * ===================================================================== */
+.b-pager {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.b-pager > .dB {
+  will-change: transform;
+}
+.b-dots {
+  --u: min(1vw, 1.6vh);
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--u) * 0.5);
+  transform: translateX(-50%);
+  display: flex;
+  gap: calc(var(--u) * 0.4);
+  padding: calc(var(--u) * 0.3);
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.14);
+  z-index: 20;
+}
+.b-dots button {
+  border: none;
+  background: transparent;
+  color: #8a8780;
+  font: 600 calc(var(--u) * 1.05) "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  padding: calc(var(--u) * 0.3) calc(var(--u) * 1.1);
+  border-radius: 999px;
+  -webkit-tap-highlight-color: transparent;
+}
+.b-dots button.on {
+  background: #ffffff;
+  color: #1b1d1f;
+}
+.b-dots[data-theme="dark"] button.on {
+  background: #2a2c2f;
+  color: #eceae6;
+}
+/* Platz für die Seitenanzeige unten */
+.b-pager .dB {
+  padding-bottom: calc(var(--u) * 3.4);
+}
+
+/* ---- Zuhause-Seite ---- */
+.b-home .b-main {
+  overflow: hidden;
+}
+.b-home-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(var(--u) * 0.4) calc(var(--u) * 0.6) 0;
+}
+.b-home-title {
+  font-size: calc(var(--u) * 4.2);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.b-leave-btn {
+  border: none;
+  border-radius: calc(var(--u) * 1.6);
+  padding: calc(var(--u) * 1.4) calc(var(--u) * 3);
+  font: inherit;
+  font-size: calc(var(--u) * 2);
+  font-weight: 800;
+  background: var(--text);
+  color: var(--panel);
+  -webkit-tap-highlight-color: transparent;
+}
+.b-leave-btn:active {
+  transform: scale(0.97);
+}
+.b-leave-btn:disabled {
+  opacity: 0.35;
+}
+.b-leave-btn.done {
+  background: var(--go);
+  color: #fff;
+  opacity: 1;
+}
+.b-home .b-smart-grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(var(--u) * 0.9);
+}
+.b-home .b-dev {
+  padding: calc(var(--u) * 1.1) calc(var(--u) * 1.1);
+  column-gap: calc(var(--u) * 0.9);
+}
+.b-home .b-dev-icon {
+  width: calc(var(--u) * 2.8);
+  height: calc(var(--u) * 2.8);
+}
+.b-home .b-dev-name {
+  font-size: calc(var(--u) * 1.5);
+}
+.b-home .b-dev-meta {
+  font-size: calc(var(--u) * 1.25);
+}
+.b-hint-small {
+  margin-top: calc(var(--u) * 0.7);
+  font-size: calc(var(--u) * 1.05);
+  color: var(--muted);
+}
+.b-home .b-climate .b-room-temp {
+  font-size: calc(var(--u) * 3.2);
+}
+.b-home .b-rooms {
+  gap: calc(var(--u) * 1);
+}
+.b-home .b-room {
+  padding: calc(var(--u) * 1.2) calc(var(--u) * 1.3);
+}
+
+/* ---- Musik ---- */
+.b-speakers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--u) * 0.9);
+}
+.b-speaker {
+  background: var(--bg);
+  border-radius: calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 1) calc(var(--u) * 1.2);
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.7);
+}
+.b-speaker.playing {
+  background: var(--accent-soft);
+}
+.b-speaker-info b {
+  display: block;
+  font-size: calc(var(--u) * 1.5);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.b-speaker-info span {
+  font-size: calc(var(--u) * 1.2);
+  color: var(--muted);
+}
+.b-speaker.playing .b-speaker-info span {
+  color: var(--accent);
+  font-weight: 700;
+}
+.b-transport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--u) * 1.2);
+}
+.b-transport button,
+.b-volume button {
+  border: none;
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 999px;
+  width: calc(var(--u) * 3.8);
+  height: calc(var(--u) * 3.8);
+  padding: calc(var(--u) * 0.9);
+  display: grid;
+  place-items: center;
+  font: 700 calc(var(--u) * 2) system-ui, sans-serif;
+  line-height: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+.b-transport button.main {
+  width: calc(var(--u) * 4.8);
+  height: calc(var(--u) * 4.8);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.b-transport button:active,
+.b-volume button:active {
+  transform: scale(0.94);
+}
+.b-volume {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.7);
+}
+.b-volume button {
+  width: calc(var(--u) * 3.2);
+  height: calc(var(--u) * 3.2);
+  padding: 0;
+}
+.b-volume-bar {
+  flex: 1;
+  height: calc(var(--u) * 0.7);
+  border-radius: 999px;
+  background: var(--panel);
+  overflow: hidden;
+}
+.b-volume-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+.b-volume-num {
+  font-size: calc(var(--u) * 1.2);
+  font-weight: 700;
+  min-width: 2.2em;
+  text-align: right;
+}
+.b-home .b-smart-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+.b-home .b-side > .b-climate {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.b-home .b-rooms {
+  flex: 1;
+  grid-auto-rows: 1fr;
+}
+.b-home .b-room {
+  justify-content: center;
+}

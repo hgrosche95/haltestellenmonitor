@@ -14,10 +14,14 @@ export interface SmartDevice {
   id: string;
   name: string;
   room: string | null;
-  kind: "light" | "plug";
+  kind: "light" | "plug" | "speaker";
   on: boolean | null;
   level: number | null;
   dimmable: boolean;
+  /** nur Lautsprecher */
+  playing?: boolean | null;
+  volume?: number | null;
+  media?: boolean;
 }
 
 export interface SmartState {
@@ -31,6 +35,9 @@ interface HomeBridge {
   requestAccess(): void;
   setOn(id: string, on: boolean): void;
   setLevel(id: string, percent: number): void;
+  setPlaying?(id: string, play: boolean): void;
+  skip?(id: string, direction: number): void;
+  setVolume?(id: string, percent: number): void;
 }
 
 declare global {
@@ -54,6 +61,8 @@ function installMock() {
       { id: "4", name: "Schreibtisch", room: "Büro", kind: "light", on: true, level: 35, dimmable: true },
       { id: "5", name: "Kaffeemaschine", room: "Küche", kind: "plug", on: false, level: null, dimmable: false },
       { id: "6", name: "Nachttisch", room: "Schlafzimmer", kind: "light", on: false, level: 20, dimmable: true },
+      { id: "7", name: "Sonos Wohnzimmer", room: "Wohnzimmer", kind: "speaker", on: true, level: null, dimmable: false, playing: true, volume: 25, media: true },
+      { id: "8", name: "Sonos Küche", room: "Küche", kind: "speaker", on: false, level: null, dimmable: false, playing: false, volume: 15, media: true },
     ],
   };
   const emit = () => window.dispatchEvent(new CustomEvent("smarthome", { detail: state }));
@@ -66,6 +75,9 @@ function installMock() {
     requestAccess: () => {},
     setOn: (id, on) => change(id, (d) => ({ ...d, on })),
     setLevel: (id, level) => change(id, (d) => ({ ...d, on: level > 0, level })),
+    setPlaying: (id, play) => change(id, (d) => ({ ...d, playing: play })),
+    skip: () => {},
+    setVolume: (id, volume) => change(id, (d) => ({ ...d, volume })),
   };
 }
 
@@ -92,6 +104,8 @@ export function useSmartHome(): { state: SmartState; bridge: HomeBridge } | null
   return { state, bridge: window.HomeBridge };
 }
 
+export type SmartHome = NonNullable<ReturnType<typeof useSmartHome>>;
+
 /** Auswahl und Reihenfolge laut config.ts */
 function pick(devices: SmartDevice[]): SmartDevice[] {
   const wanted = SMART_HOME.devices.map((n) => n.trim().toLowerCase());
@@ -101,18 +115,56 @@ function pick(devices: SmartDevice[]): SmartDevice[] {
   return list.slice(0, SMART_HOME.max);
 }
 
-/* ---------- Karte (Design B) ---------- */
+/* ---------- Bausteine für die Zuhause-Seite ---------- */
 
-export function SmartHomeCard() {
-  const home = useSmartHome();
-  const [open, setOpen] = useState<SmartDevice | null>(null);
-  if (!home) return null;
+function statusNote(home: SmartHome) {
   const { state, bridge } = home;
-  const devices = pick(state.devices);
-  const onCount = devices.filter((d) => d.on).length;
+  if (state.status === "no_permission")
+    return (
+      <button type="button" className="b-smart-access" onClick={() => bridge.requestAccess()}>
+        Zugriff auf Google Home erlauben
+      </button>
+    );
+  if (state.status === "loading") return <div className="x-empty">Verbinde mit Google Home …</div>;
+  if (state.status === "no_home") return <div className="x-empty">Kein Zuhause freigegeben</div>;
+  if (state.status === "unavailable") return <div className="x-empty">Google Home auf diesem Gerät nicht verfügbar</div>;
+  return null;
+}
+
+/** „Ich gehe“: alle Lampen/Steckdosen aus, Musik pausieren (außer keepOnWhenLeaving) */
+export function LeaveButton({ home }: { home: SmartHome }) {
   const keep = SMART_HOME.keepOnWhenLeaving.map((n) => n.trim().toLowerCase());
-  // „Ich gehe“ gilt für alle Geräte aus Google Home, nicht nur die angezeigten
-  const leaving = state.devices.filter((d) => d.on && !keep.includes(d.name.trim().toLowerCase()));
+  const mine = home.state.devices.filter((d) => !keep.includes(d.name.trim().toLowerCase()));
+  const lights = mine.filter((d) => d.kind !== "speaker" && d.on);
+  const music = mine.filter((d) => d.kind === "speaker" && d.playing);
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const id = setTimeout(() => setDone(false), 3000);
+    return () => clearTimeout(id);
+  }, [done]);
+
+  return (
+    <button
+      type="button"
+      className={`b-leave-btn${done ? " done" : ""}`}
+      disabled={home.state.status !== "ready" || (lights.length === 0 && music.length === 0 && !done)}
+      onClick={() => {
+        lights.forEach((d) => home.bridge.setOn(d.id, false));
+        music.forEach((d) => home.bridge.setPlaying?.(d.id, false));
+        setDone(true);
+      }}
+    >
+      {done ? "Alles aus – bis später!" : "Ich gehe"}
+    </button>
+  );
+}
+
+export function LightsCard({ home }: { home: SmartHome }) {
+  const [open, setOpen] = useState<SmartDevice | null>(null);
+  const { state, bridge } = home;
+  const devices = pick(state.devices.filter((d) => d.kind !== "speaker"));
+  const onCount = devices.filter((d) => d.on).length;
 
   return (
     <div className="b-card b-smart">
@@ -121,28 +173,16 @@ export function SmartHomeCard() {
         {state.status === "ready" && (
           <span className="b-head-actions">
             {onCount ? `${onCount} an` : "alles aus"}
-            <button
-              type="button"
-              className="b-pill"
-              disabled={leaving.length === 0}
-              onClick={() => leaving.forEach((d) => bridge.setOn(d.id, false))}
-            >
-              Ich gehe
-            </button>
+            {onCount > 0 && (
+              <button type="button" className="b-pill" onClick={() => devices.filter((d) => d.on).forEach((d) => bridge.setOn(d.id, false))}>
+                Alle aus
+              </button>
+            )}
           </span>
         )}
       </div>
-
-      {state.status === "no_permission" && (
-        <button type="button" className="b-smart-access" onClick={() => bridge.requestAccess()}>
-          Zugriff auf Google Home erlauben
-        </button>
-      )}
-      {state.status === "loading" && <div className="x-empty">Verbinde mit Google Home …</div>}
-      {state.status === "no_home" && <div className="x-empty">Kein Zuhause freigegeben</div>}
-      {state.status === "unavailable" && <div className="x-empty">Google Home auf diesem Gerät nicht verfügbar</div>}
+      {statusNote(home)}
       {state.status === "ready" && devices.length === 0 && <div className="x-empty">Keine Lampen oder Steckdosen gefunden</div>}
-
       {devices.length > 0 && (
         <div className="b-smart-grid">
           {devices.map((d) => (
@@ -151,6 +191,7 @@ export function SmartHomeCard() {
         </div>
       )}
       {state.error && <div className="b-sheet-error">{state.error}</div>}
+      {devices.some((d) => d.dimmable) && <div className="b-hint-small">Lange drücken: Helligkeit</div>}
 
       {open && (
         <LightSheet
@@ -161,6 +202,74 @@ export function SmartHomeCard() {
         />
       )}
     </div>
+  );
+}
+
+export function MusicCard({ home }: { home: SmartHome }) {
+  const { state, bridge } = home;
+  const speakers = state.devices.filter((d) => d.kind === "speaker");
+  if (state.status !== "ready") return null;
+
+  return (
+    <div className="b-card b-music">
+      <div className="b-climate-head">
+        <b>Musik</b>
+        <span>{speakers.some((s) => s.playing) ? "läuft" : speakers.length ? "Pause" : ""}</span>
+      </div>
+      {speakers.length === 0 && <div className="x-empty">Keine Lautsprecher gefunden</div>}
+      <div className="b-speakers">
+        {speakers.map((s) => {
+          const vol = s.volume ?? null;
+          const step = (d: number) => vol !== null && bridge.setVolume?.(s.id, Math.max(0, Math.min(100, vol + d)));
+          return (
+            <div className={`b-speaker${s.playing ? " playing" : ""}`} key={s.id}>
+              <div className="b-speaker-info">
+                <b>{s.name}</b>
+                <span>
+                  {s.room && s.room !== s.name ? `${s.room} · ` : ""}
+                  {s.playing ? "spielt" : s.playing === false ? "pausiert" : "bereit"}
+                </span>
+              </div>
+              {s.media && (
+                <div className="b-transport">
+                  <button type="button" aria-label="Zurück" onClick={() => bridge.skip?.(s.id, -1)}>
+                    <Icon d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+                  </button>
+                  <button type="button" className="main" aria-label={s.playing ? "Pause" : "Abspielen"} onClick={() => bridge.setPlaying?.(s.id, !s.playing)}>
+                    {s.playing ? <Icon d="M6 5h4v14H6zm8 0h4v14h-4z" /> : <Icon d="M8 5v14l11-7z" />}
+                  </button>
+                  <button type="button" aria-label="Weiter" onClick={() => bridge.skip?.(s.id, 1)}>
+                    <Icon d="M16 6h2v12h-2zM6 18l8.5-6L6 6z" />
+                  </button>
+                </div>
+              )}
+              {vol !== null && (
+                <div className="b-volume">
+                  <button type="button" aria-label="Leiser" onClick={() => step(-5)}>
+                    −
+                  </button>
+                  <span className="b-volume-bar">
+                    <span style={{ width: `${vol}%` }} />
+                  </span>
+                  <span className="b-volume-num">{vol}</span>
+                  <button type="button" aria-label="Lauter" onClick={() => step(5)}>
+                    +
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Icon({ d }: { d: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden>
+      <path fill="currentColor" d={d} />
+    </svg>
   );
 }
 

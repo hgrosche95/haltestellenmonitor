@@ -5,8 +5,8 @@
  * Alle nutzen dasselbe ViewModel aus Board.tsx – nur Layout und Stil unterscheiden sich.
  */
 
-import { useEffect, useState } from "react";
-import { SmartHomeCard } from "./smarthome";
+import { useEffect, useRef, useState } from "react";
+import { LeaveButton, LightsCard, MusicCard, useSmartHome, type SmartHome } from "./smarthome";
 import type { CalendarEvent, ClimateResponse, ClimateRoom, Departure, StopBoard, WeatherResponse } from "@/lib/types";
 
 const TZ = "Europe/Berlin";
@@ -272,8 +272,109 @@ function DesignA({ vm }: { vm: ViewModel }) {
  *     Rechts schmale Spalte mit Uhr, Wetter, Terminen.
  * ===================================================================== */
 
+/**
+ * B mit zwei Seiten: links Abfahrten/Wetter/Termine, nach links wischen
+ * (oder unten antippen) für „Zuhause“: Licht, Steckdosen, Musik, Heizung.
+ */
 function DesignB({ vm }: { vm: ViewModel }) {
-  const [openRoom, setOpenRoom] = useState<ClimateRoom | null>(null);
+  const home = useSmartHome();
+  const hasHome = Boolean(home || vm.climate);
+  const [page, setPage] = useState(0);
+  const [touched, setTouched] = useState(0);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+
+  // nach 2 Minuten ohne Bedienung zurück zu den Abfahrten
+  useEffect(() => {
+    if (page === 0) return;
+    const id = setTimeout(() => setPage(0), 120_000);
+    return () => clearTimeout(id);
+  }, [page, touched]);
+  useEffect(() => {
+    if (!hasHome) setPage(0);
+  }, [hasHome]);
+
+  const slide = (p: number): React.CSSProperties => ({
+    transform: `translateX(${(p - page) * 100}%)`,
+    transition: "transform 0.35s ease, background-color 0.6s, color 0.6s",
+  });
+
+  return (
+    <div
+      className="b-pager"
+      onPointerDown={(e) => {
+        start.current = { x: e.clientX, y: e.clientY };
+        swiped.current = false;
+        setTouched(Date.now());
+      }}
+      onPointerUp={(e) => {
+        const s0 = start.current;
+        start.current = null;
+        if (!s0 || !hasHome) return;
+        const dx = e.clientX - s0.x;
+        const dy = e.clientY - s0.y;
+        if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          swiped.current = true;
+          setPage(dx < 0 ? 1 : 0);
+        }
+      }}
+      onClickCapture={(e) => {
+        // ein Wisch soll keinen Knopf auslösen
+        if (swiped.current) {
+          e.stopPropagation();
+          e.preventDefault();
+          swiped.current = false;
+        }
+      }}
+    >
+      <DeparturesPage vm={vm} style={slide(0)} />
+      {hasHome && <HomePage vm={vm} home={home} style={slide(1)} />}
+      {hasHome && (
+        <nav className="b-dots" data-theme={vm.theme}>
+          <button type="button" className={page === 0 ? "on" : ""} onClick={() => setPage(0)}>
+            Abfahrten
+          </button>
+          <button type="button" className={page === 1 ? "on" : ""} onClick={() => setPage(1)}>
+            Zuhause
+          </button>
+        </nav>
+      )}
+    </div>
+  );
+}
+
+function HomePage({ vm, home, style }: { vm: ViewModel; home: SmartHome | null; style?: React.CSSProperties }) {
+  return (
+    <main className="dB b-home" data-theme={vm.theme} style={style}>
+      <section className="b-main">
+        <div className="b-home-head">
+          <div>
+            <div className="b-home-title">Zuhause</div>
+            <div className="b-date">
+              {fmtTime(vm.now)} · {weekday(vm.now)}, {dateLong(vm.now)}
+            </div>
+          </div>
+          {home && <LeaveButton home={home} />}
+        </div>
+        {home ? (
+          <>
+            <LightsCard home={home} />
+            <MusicCard home={home} />
+          </>
+        ) : (
+          <div className="b-card">
+            <div className="x-empty">Licht, Steckdosen und Musik gibt es in der Tablet-App.</div>
+          </div>
+        )}
+      </section>
+      <aside className="b-side">
+        <ClimateCard vm={vm} />
+      </aside>
+    </main>
+  );
+}
+
+function DeparturesPage({ vm, style }: { vm: ViewModel; style?: React.CSSProperties }) {
   const w = vm.weather && !vm.weather.error && vm.weather.hourly ? vm.weather : null;
   const rain = w ? rainSummary(w, vm.umbrellaThreshold) : null;
   const groups = vm.events ? groupEvents(vm.events, vm.now) : [];
@@ -284,7 +385,7 @@ function DesignB({ vm }: { vm: ViewModel }) {
   const hero = all.sort((x, y) => x.d.leaveMins - y.d.leaveMins)[0];
 
   return (
-    <main className={`dB${many ? " wide" : ""}`} data-theme={vm.theme}>
+    <main className={`dB${many ? " wide" : ""}`} data-theme={vm.theme} style={style}>
       <section className="b-main">
         {hero && !many && (
           <div className={`b-hero ${hero.d.state}`}>
@@ -384,38 +485,6 @@ function DesignB({ vm }: { vm: ViewModel }) {
           )}
         </div>
 
-        {vm.climate && (
-          <div className="b-card b-climate">
-            <div className="b-climate-head">
-              <b>Raumklima</b>
-              <span className="b-head-actions">
-                {vm.climate.presence && (vm.climate.presence === "AWAY" ? "Abwesend" : "Zuhause")}
-                <ClimateAllButtons rooms={vm.climate.rooms} onDone={() => vm.reloadClimate?.()} />
-              </span>
-            </div>
-            <div className="b-rooms">
-              {vm.climate.rooms.map((r) => (
-                <button
-                  type="button"
-                  className={`b-room${r.heatingPower > 0 ? " heating" : ""}${r.target === undefined ? " off" : ""}`}
-                  key={r.name}
-                  onClick={() => r.id !== undefined && setOpenRoom(r)}
-                >
-                  <span className="b-room-name">{r.name}</span>
-                  <span className="b-room-temp">{Number.isFinite(r.temperature) ? `${r.temperature.toFixed(1).replace(".", ",")}°` : "–"}</span>
-                  <span className="b-room-meta">
-                    {r.note ? r.note : r.target === undefined ? "aus" : r.heatingPower > 0 ? `heizt auf ${r.target}°` : `Soll ${r.target}°`}
-                  </span>
-                  {r.manual && <span className="b-room-manual">manuell</span>}
-                  {r.heatingPower > 0 && <span className="b-room-power" style={{ width: `${r.heatingPower}%` }} />}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <SmartHomeCard />
-
         <div className="b-card b-cal">
           <div className="b-cal-title">Termine</div>
           {vm.calendarConfigured && groups.length === 0 && <div className="x-empty">Keine Termine</div>}
@@ -434,6 +503,42 @@ function DesignB({ vm }: { vm: ViewModel }) {
       </aside>
       {vm.notices.length > 0 && <div className="b-notice">{vm.notices[0]}</div>}
       <div className="x-status">{vm.status}</div>
+    </main>
+  );
+}
+
+function ClimateCard({ vm }: { vm: ViewModel }) {
+  const [openRoom, setOpenRoom] = useState<ClimateRoom | null>(null);
+  if (!vm.climate) return null;
+  return (
+    <>
+      <div className="b-card b-climate">
+        <div className="b-climate-head">
+          <b>Raumklima</b>
+          <span className="b-head-actions">
+            {vm.climate.presence && (vm.climate.presence === "AWAY" ? "Abwesend" : "Zuhause")}
+            <ClimateAllButtons rooms={vm.climate.rooms} onDone={() => vm.reloadClimate?.()} />
+          </span>
+        </div>
+        <div className="b-rooms">
+          {vm.climate.rooms.map((r) => (
+            <button
+              type="button"
+              className={`b-room${r.heatingPower > 0 ? " heating" : ""}${r.target === undefined ? " off" : ""}`}
+              key={r.name}
+              onClick={() => r.id !== undefined && setOpenRoom(r)}
+            >
+              <span className="b-room-name">{r.name}</span>
+              <span className="b-room-temp">{Number.isFinite(r.temperature) ? `${r.temperature.toFixed(1).replace(".", ",")}°` : "–"}</span>
+              <span className="b-room-meta">
+                {r.note ? r.note : r.target === undefined ? "aus" : r.heatingPower > 0 ? `heizt auf ${r.target}°` : `Soll ${r.target}°`}
+              </span>
+              {r.manual && <span className="b-room-manual">manuell</span>}
+              {r.heatingPower > 0 && <span className="b-room-power" style={{ width: `${r.heatingPower}%` }} />}
+            </button>
+          ))}
+        </div>
+      </div>
       {openRoom && (
         <RoomSheet
           room={openRoom}
@@ -444,7 +549,7 @@ function DesignB({ vm }: { vm: ViewModel }) {
           }}
         />
       )}
-    </main>
+    </>
   );
 }
 

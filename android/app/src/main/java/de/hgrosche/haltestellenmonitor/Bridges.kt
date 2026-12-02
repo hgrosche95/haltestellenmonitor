@@ -18,6 +18,15 @@ class SmartHomeBridge(private val repo: SmartHomeRepository) {
 
     @JavascriptInterface
     fun setLevel(id: String, percent: Int) = repo.setLevel(id, percent)
+
+    @JavascriptInterface
+    fun setPlaying(id: String, play: Boolean) = repo.setPlaying(id, play)
+
+    @JavascriptInterface
+    fun skip(id: String, direction: Int) = repo.skip(id, direction)
+
+    @JavascriptInterface
+    fun setVolume(id: String, percent: Int) = repo.setVolume(id, percent)
 }
 
 /** window.Kiosk – Bildschirmsteuerung für den Nachtmodus. */
