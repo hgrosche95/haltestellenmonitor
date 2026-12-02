@@ -388,8 +388,10 @@ function DesignB({ vm }: { vm: ViewModel }) {
           <div className="b-card b-climate">
             <div className="b-climate-head">
               <b>Raumklima</b>
-              {vm.climate.presence && <span>{vm.climate.presence === "AWAY" ? "Abwesend" : "Zuhause"}</span>}
-              {!vm.climate.presence && vm.climate.updatedAt && <span>Stand {fmtTime(Date.parse(vm.climate.updatedAt))}</span>}
+              <span className="b-head-actions">
+                {vm.climate.presence && (vm.climate.presence === "AWAY" ? "Abwesend" : "Zuhause")}
+                <ClimateAllButtons rooms={vm.climate.rooms} onDone={() => vm.reloadClimate?.()} />
+              </span>
             </div>
             <div className="b-rooms">
               {vm.climate.rooms.map((r) => (
@@ -443,6 +445,63 @@ function DesignB({ vm }: { vm: ViewModel }) {
         />
       )}
     </main>
+  );
+}
+
+/**
+ * „Alle aus“ (zweimal tippen zum Bestätigen) und „Zeitplan“, sobald ein Raum
+ * manuell gesteuert ist.
+ */
+function ClimateAllButtons({ rooms, onDone }: { rooms: ClimateRoom[]; onDone: () => void }) {
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const allOff = rooms.length > 0 && rooms.every((r) => r.target === undefined);
+  const anyManual = rooms.some((r) => r.manual);
+
+  useEffect(() => {
+    if (!confirm) return;
+    const id = setTimeout(() => setConfirm(false), 4000);
+    return () => clearTimeout(id);
+  }, [confirm]);
+
+  const send = async (action: "off" | "resume") => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const res = await fetch("/api/climate/all", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      if (!res.ok) throw new Error();
+      onDone();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+      setConfirm(false);
+    }
+  };
+
+  return (
+    <>
+      {anyManual && (
+        <button type="button" className="b-pill" disabled={busy} onClick={() => send("resume")}>
+          Zeitplan
+        </button>
+      )}
+      {!allOff && (
+        <button
+          type="button"
+          className={`b-pill${confirm ? " warn" : ""}`}
+          disabled={busy}
+          onClick={() => (confirm ? send("off") : setConfirm(true))}
+        >
+          {failed ? "Fehler" : confirm ? "Wirklich alle aus?" : "Alle aus"}
+        </button>
+      )}
+    </>
   );
 }
 

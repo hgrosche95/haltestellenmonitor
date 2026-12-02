@@ -256,3 +256,23 @@ export async function controlRoom(roomId: number, a: RoomAction) {
     await s.set(K.cache, { ...cached, rooms, updatedAt }, { ex: 24 * 3600 });
   }
 }
+
+/** Alle Räume auf einmal (tado X „Schnellaktionen“): aus (Frostschutz) oder zurück zum Zeitplan. */
+export async function controlAll(action: "off" | "resume") {
+  const id = await homeId();
+  await api(`https://hops.tado.com/homes/${id}/quickActions/${action === "off" ? "allOff" : "resumeSchedule"}?ngsw-bypass=true`, {
+    method: "POST",
+  });
+
+  const s = db();
+  const cached = await s.get<ClimateResponse>(K.cache);
+  if (cached) {
+    const rooms = cached.rooms.map((r) =>
+      action === "off" ? { ...r, target: undefined, heatingPower: 0, manual: true } : { ...r, manual: false },
+    );
+    // nach „Zeitplan“ sind die Sollwerte unbekannt -> Cache bald erneuern
+    const updatedAt =
+      action === "resume" ? new Date(Date.now() - TADO.cacheMs + 60_000).toISOString() : cached.updatedAt;
+    await s.set(K.cache, { ...cached, rooms, updatedAt }, { ex: 24 * 3600 });
+  }
+}

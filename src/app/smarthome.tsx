@@ -110,12 +110,27 @@ export function SmartHomeCard() {
   const { state, bridge } = home;
   const devices = pick(state.devices);
   const onCount = devices.filter((d) => d.on).length;
+  const keep = SMART_HOME.keepOnWhenLeaving.map((n) => n.trim().toLowerCase());
+  // „Ich gehe“ gilt für alle Geräte aus Google Home, nicht nur die angezeigten
+  const leaving = state.devices.filter((d) => d.on && !keep.includes(d.name.trim().toLowerCase()));
 
   return (
     <div className="b-card b-smart">
       <div className="b-climate-head">
         <b>Licht &amp; Steckdosen</b>
-        {state.status === "ready" && <span>{onCount ? `${onCount} an` : "alles aus"}</span>}
+        {state.status === "ready" && (
+          <span className="b-head-actions">
+            {onCount ? `${onCount} an` : "alles aus"}
+            <button
+              type="button"
+              className="b-pill"
+              disabled={leaving.length === 0}
+              onClick={() => leaving.forEach((d) => bridge.setOn(d.id, false))}
+            >
+              Ich gehe
+            </button>
+          </span>
+        )}
       </div>
 
       {state.status === "no_permission" && (

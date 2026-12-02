@@ -227,6 +227,8 @@ export const TADO = {
 export const SMART_HOME = {
   devices: [] as string[],
   max: 3, // eine Reihe – sonst wird es in der Seitenspalte zu eng für die Termine
+  /** „Ich gehe“ schaltet alle Lampen/Steckdosen aus – außer diesen (z. B. Router, Kühlschrank) */
+  keepOnWhenLeaving: [] as string[],
 };
 
 /** EFA-Endpunkt des VRR (inoffiziell, öffentlich genutzt) */

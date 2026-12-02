@@ -1651,3 +1651,32 @@ button.b-room {
   font-size: calc(var(--u) * 1.15);
   line-height: 1.1;
 }
+
+/* ---- B: kleine Schnellknöpfe in Kartenköpfen ---- */
+.b-head-actions {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.6);
+}
+.b-pill {
+  border: none;
+  border-radius: 999px;
+  padding: calc(var(--u) * 0.35) calc(var(--u) * 0.9);
+  font: inherit;
+  font-size: calc(var(--u) * 1.1);
+  font-weight: 700;
+  background: var(--bg);
+  color: var(--text);
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.b-pill:active {
+  transform: scale(0.95);
+}
+.b-pill:disabled {
+  opacity: 0.4;
+}
+.b-pill.warn {
+  background: var(--late);
+  color: #fff;
+}
