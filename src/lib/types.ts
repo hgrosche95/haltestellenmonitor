@@ -59,7 +59,11 @@ export interface CalendarResponse {
 }
 
 export interface ClimateRoom {
+  /** tado-Raum-ID (für Steuerung) */
+  id?: number;
   name: string;
+  /** true = manuell übersteuert (nicht im Zeitplan) */
+  manual?: boolean;
   /** Ist-Temperatur in °C */
   temperature: number;
   /** Soll-Temperatur in °C, undefined = aus */

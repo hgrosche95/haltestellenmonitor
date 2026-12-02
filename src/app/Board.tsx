@@ -29,6 +29,7 @@ interface Props {
 function usePoll<T>(url: string, intervalMs: number, enabled = true) {
   const [data, setData] = useState<T | null>(null);
   const [lastOk, setLastOk] = useState<number>(0);
+  const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
     if (!enabled) return;
@@ -52,9 +53,9 @@ function usePoll<T>(url: string, intervalMs: number, enabled = true) {
       alive = false;
       clearInterval(id);
     };
-  }, [url, intervalMs, enabled]);
+  }, [url, intervalMs, enabled, nonce]);
 
-  return { data, lastOk };
+  return { data, lastOk, reload: () => setNonce((n) => n + 1) };
 }
 
 function useNow(stepMs = 1000) {
@@ -136,6 +137,7 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
             status: `${mock ? "Beispieldaten · " : ""}${stale ? `Keine Verbindung seit ${fmtTime(deps.lastOk)}` : deps.lastOk ? `Stand ${fmtTime(deps.lastOk)}` : ""}`,
             umbrellaThreshold,
             climate: climate.data?.configured ? climate.data : null,
+            reloadClimate: climate.reload,
           }}
         />
         {asleep && <div className="sleep-overlay" onClick={onSleepTap} aria-label="Antippen zum Aktivieren" />}

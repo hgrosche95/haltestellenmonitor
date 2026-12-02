@@ -116,11 +116,17 @@ async function useBudget() {
   if (n > TADO.dailyBudget) throw new Error(`Tageslimit für tado-Abfragen erreicht (${TADO.dailyBudget})`);
 }
 
-async function api(url: string): Promise<any> {
+async function api(url: string, init?: { method?: string; body?: unknown }): Promise<any> {
   await useBudget();
   const token = await accessToken();
   const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    method: init?.method ?? "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+      ...(init?.body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: init?.body ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
     signal: AbortSignal.timeout(10_000),
   });
@@ -129,7 +135,8 @@ async function api(url: string): Promise<any> {
     throw new Error("tado 401 – Token ungültig");
   }
   if (!res.ok) throw new Error(`tado HTTP ${res.status}`);
-  return res.json();
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
 }
 
 async function homeId(): Promise<number> {
@@ -161,6 +168,8 @@ export function mapRooms(raw: any): ClimateRoom[] {
     const name = String(r?.name ?? r?.roomName ?? "?").replace(/\s+/g, " ").trim();
     return {
       _name: name,
+      id: typeof r?.id === "number" ? r.id : typeof r?.roomId === "number" ? r.roomId : undefined,
+      manual: Boolean(r?.manualControlTermination),
       name,
       temperature: typeof temp === "number" ? temp : NaN,
       target: power === "OFF" || typeof target !== "number" ? undefined : target,
@@ -197,5 +206,53 @@ export async function getClimate(): Promise<ClimateResponse> {
     // bei Fehlern lieber alte Daten zeigen
     if (cached) return { ...cached, error: String((e as Error).message ?? e) };
     throw e;
+  }
+}
+
+/* ---------------- Steuerung ---------------- */
+
+export type RoomAction =
+  | { action: "set"; temperature: number }
+  | { action: "off" }
+  | { action: "resume" };
+
+/**
+ * Ändert einen Raum (gilt bis zum nächsten Zeitblock im tado-Zeitplan)
+ * bzw. setzt ihn auf den Zeitplan zurück. Kostet 1 Abfrage; der Cache wird
+ * direkt angepasst, statt neu abzufragen.
+ */
+export async function controlRoom(roomId: number, a: RoomAction) {
+  const id = await homeId();
+  const url = `https://hops.tado.com/homes/${id}/rooms/${roomId}/manualControl?ngsw-bypass=true`;
+  if (a.action === "resume") {
+    await api(url, { method: "DELETE" });
+  } else {
+    const temperature = a.action === "set" ? Math.min(25, Math.max(5, Math.round(a.temperature * 2) / 2)) : 0;
+    await api(url, {
+      method: "POST",
+      body: {
+        setting:
+          a.action === "off"
+            ? { power: "OFF", isBoost: false }
+            : { power: "ON", isBoost: false, temperature: { value: temperature, valuePrecision: 0.1 } },
+        termination: { type: "NEXT_TIME_BLOCK" },
+      },
+    });
+  }
+
+  // Cache optimistisch anpassen
+  const s = db();
+  const cached = await s.get<ClimateResponse>(K.cache);
+  if (cached) {
+    const rooms = cached.rooms.map((r) => {
+      if (r.id !== roomId) return r;
+      if (a.action === "off") return { ...r, target: undefined, heatingPower: 0, manual: true };
+      if (a.action === "set") return { ...r, target: Math.round(a.temperature * 2) / 2, manual: true };
+      return { ...r, manual: false };
+    });
+    // nach "Zeitplan fortsetzen" ist der neue Sollwert unbekannt -> Cache bald erneuern lassen
+    const updatedAt =
+      a.action === "resume" ? new Date(Date.now() - TADO.cacheMs + 60_000).toISOString() : cached.updatedAt;
+    await s.set(K.cache, { ...cached, rooms, updatedAt }, { ex: 24 * 3600 });
   }
 }

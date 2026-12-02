@@ -1378,3 +1378,141 @@
   padding-left: 0;
   min-width: 0;
 }
+
+/* ---- B: Raum-Kacheln antippbar + Steuerfenster ---- */
+button.b-room {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  border: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button.b-room:active {
+  transform: scale(0.97);
+}
+.b-room-manual {
+  position: absolute;
+  top: calc(var(--u) * 0.7);
+  right: calc(var(--u) * 0.9);
+  font-size: calc(var(--u) * 0.95);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+.b-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+}
+.b-sheet {
+  background: var(--panel);
+  color: var(--text);
+  border-radius: calc(var(--u) * 2.6);
+  padding: calc(var(--u) * 2.4) calc(var(--u) * 2.8);
+  width: min(560px, 80vw);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+.b-sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.b-sheet-head b {
+  display: block;
+  font-size: calc(var(--u) * 2.8);
+  font-weight: 800;
+}
+.b-sheet-head span {
+  color: var(--muted);
+  font-size: calc(var(--u) * 1.5);
+}
+.b-sheet-x {
+  border: none;
+  background: var(--bg);
+  color: var(--muted);
+  border-radius: 999px;
+  width: calc(var(--u) * 4);
+  height: calc(var(--u) * 4);
+  font-size: calc(var(--u) * 1.6);
+}
+.b-sheet-dial {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: calc(var(--u) * 2.2) 0;
+}
+.b-sheet-dial > button {
+  width: calc(var(--u) * 8);
+  height: calc(var(--u) * 8);
+  border-radius: 999px;
+  border: none;
+  background: var(--bg);
+  color: var(--text);
+  font-size: calc(var(--u) * 4.4);
+  font-weight: 600;
+  line-height: 1;
+}
+.b-sheet-dial > button:active {
+  background: var(--accent-soft);
+}
+.b-sheet-target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.b-sheet-target small {
+  font-size: calc(var(--u) * 1.4);
+  color: var(--muted);
+  font-weight: 600;
+}
+.b-sheet-target span {
+  font-size: calc(var(--u) * 8);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.b-sheet-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 1);
+}
+.b-sheet-actions button {
+  border: none;
+  border-radius: calc(var(--u) * 1.4);
+  padding: calc(var(--u) * 1.4);
+  font: inherit;
+  font-size: calc(var(--u) * 1.6);
+  font-weight: 700;
+  background: var(--bg);
+  color: var(--text);
+}
+.b-sheet-actions button.primary {
+  grid-column: 1 / -1;
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.b-sheet-actions button:disabled {
+  opacity: 0.45;
+}
+.b-sheet-note {
+  margin-top: calc(var(--u) * 1.2);
+  font-size: calc(var(--u) * 1.2);
+  color: var(--muted);
+  text-align: center;
+}
+.b-sheet-error {
+  margin-top: calc(var(--u) * 0.8);
+  color: var(--late);
+  font-weight: 600;
+  text-align: center;
+}
+button.b-room {
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 1.1) calc(var(--u) * 0.8);
+  line-height: 1.1;
+}

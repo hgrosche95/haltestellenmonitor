@@ -5,7 +5,8 @@
  * Alle nutzen dasselbe ViewModel aus Board.tsx – nur Layout und Stil unterscheiden sich.
  */
 
-import type { CalendarEvent, ClimateResponse, Departure, StopBoard, WeatherResponse } from "@/lib/types";
+import { useEffect, useState } from "react";
+import type { CalendarEvent, ClimateResponse, ClimateRoom, Departure, StopBoard, WeatherResponse } from "@/lib/types";
 
 const TZ = "Europe/Berlin";
 
@@ -25,6 +26,7 @@ export interface ViewModel {
   status: string;
   umbrellaThreshold: number;
   climate?: ClimateResponse | null;
+  reloadClimate?: () => void;
 }
 
 /* ---------------- gemeinsame Aufbereitung ---------------- */
@@ -270,6 +272,7 @@ function DesignA({ vm }: { vm: ViewModel }) {
  * ===================================================================== */
 
 function DesignB({ vm }: { vm: ViewModel }) {
+  const [openRoom, setOpenRoom] = useState<ClimateRoom | null>(null);
   const w = vm.weather && !vm.weather.error && vm.weather.hourly ? vm.weather : null;
   const rain = w ? rainSummary(w, vm.umbrellaThreshold) : null;
   const groups = vm.events ? groupEvents(vm.events, vm.now) : [];
@@ -389,14 +392,20 @@ function DesignB({ vm }: { vm: ViewModel }) {
             </div>
             <div className="b-rooms">
               {vm.climate.rooms.map((r) => (
-                <div className={`b-room${r.heatingPower > 0 ? " heating" : ""}${r.target === undefined ? " off" : ""}`} key={r.name}>
+                <button
+                  type="button"
+                  className={`b-room${r.heatingPower > 0 ? " heating" : ""}${r.target === undefined ? " off" : ""}`}
+                  key={r.name}
+                  onClick={() => r.id !== undefined && setOpenRoom(r)}
+                >
                   <span className="b-room-name">{r.name}</span>
                   <span className="b-room-temp">{Number.isFinite(r.temperature) ? `${r.temperature.toFixed(1).replace(".", ",")}°` : "–"}</span>
                   <span className="b-room-meta">
                     {r.note ? r.note : r.target === undefined ? "aus" : r.heatingPower > 0 ? `heizt auf ${r.target}°` : `Soll ${r.target}°`}
                   </span>
+                  {r.manual && <span className="b-room-manual">manuell</span>}
                   {r.heatingPower > 0 && <span className="b-room-power" style={{ width: `${r.heatingPower}%` }} />}
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -420,7 +429,97 @@ function DesignB({ vm }: { vm: ViewModel }) {
       </aside>
       {vm.notices.length > 0 && <div className="b-notice">{vm.notices[0]}</div>}
       <div className="x-status">{vm.status}</div>
+      {openRoom && (
+        <RoomSheet
+          room={openRoom}
+          onClose={() => setOpenRoom(null)}
+          onDone={() => {
+            setOpenRoom(null);
+            vm.reloadClimate?.();
+          }}
+        />
+      )}
     </main>
+  );
+}
+
+/** Steuerfenster für einen Raum (tado X) */
+function RoomSheet({ room, onClose, onDone }: { room: ClimateRoom; onClose: () => void; onDone: () => void }) {
+  const [target, setTarget] = useState<number>(room.target ?? 20);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  // schließt sich nach 30 s ohne Bedienung von selbst
+  useEffect(() => {
+    const id = setTimeout(onClose, 30_000);
+    return () => clearTimeout(id);
+  }, [target, onClose]);
+
+  const send = async (body: object) => {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/climate/room", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: room.id, ...body }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error ?? `Fehler ${res.status}`);
+      onDone();
+    } catch (e) {
+      setError(String((e as Error).message ?? e));
+      setBusy(false);
+    }
+  };
+
+  const step = (d: number) => setTarget((t) => Math.min(25, Math.max(5, Math.round((t + d) * 2) / 2)));
+  const fmt = (n: number) => n.toFixed(1).replace(".", ",");
+
+  return (
+    <div className="b-sheet-backdrop" onClick={onClose}>
+      <div className="b-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="b-sheet-head">
+          <div>
+            <b>{room.name}</b>
+            <span>
+              Aktuell {Number.isFinite(room.temperature) ? fmt(room.temperature) : "–"}°
+              {room.humidity !== undefined ? ` · ${room.humidity}% Luftfeuchte` : ""}
+            </span>
+          </div>
+          <button type="button" className="b-sheet-x" onClick={onClose} aria-label="Schließen">
+            ✕
+          </button>
+        </div>
+
+        <div className="b-sheet-dial">
+          <button type="button" onClick={() => step(-0.5)} disabled={busy} aria-label="Kälter">
+            −
+          </button>
+          <div className="b-sheet-target">
+            <small>Soll</small>
+            <span>{fmt(target)}°</span>
+          </div>
+          <button type="button" onClick={() => step(0.5)} disabled={busy} aria-label="Wärmer">
+            +
+          </button>
+        </div>
+
+        <div className="b-sheet-actions">
+          <button type="button" className="primary" disabled={busy} onClick={() => send({ action: "set", temperature: target })}>
+            {busy ? "Sende …" : `Auf ${fmt(target)}° stellen`}
+          </button>
+          <button type="button" disabled={busy} onClick={() => send({ action: "off" })}>
+            Aus
+          </button>
+          <button type="button" disabled={busy || !room.manual} onClick={() => send({ action: "resume" })}>
+            Zeitplan fortsetzen
+          </button>
+        </div>
+        <div className="b-sheet-note">Gilt bis zum nächsten Zeitblock im tado-Zeitplan.</div>
+        {error && <div className="b-sheet-error">{error}</div>}
+      </div>
+    </div>
   );
 }
 
