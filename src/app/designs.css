@@ -1924,3 +1924,7 @@ button.b-room {
 .b-home .b-dev {
   min-height: calc(var(--u) * 8);
 }
+.b-leave-btn {
+  font-size: calc(var(--u) * 1.7);
+  padding: calc(var(--u) * 1.3) calc(var(--u) * 2.4);
+}
