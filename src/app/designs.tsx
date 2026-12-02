@@ -326,6 +326,16 @@ function DesignB({ vm }: { vm: ViewModel }) {
                       {d.delay ? <b className="late"> +{d.delay}</b> : null}
                     </small>
                   </span>
+                  <span className="b-meta">
+                    {d.cancelled ? (
+                      <b className="late">fällt aus</b>
+                    ) : (
+                      <>
+                        ab {d.depClock}
+                        {d.delay ? <b className="late"> +{d.delay}</b> : !d.realtime ? " (Plan)" : null}
+                      </>
+                    )}
+                  </span>
                   <span className="b-leave">{d.state === "go" ? "Jetzt los" : d.state === "cancelled" ? "—" : <>Los in<b>{d.leaveMins}</b></>}</span>
                 </div>
               ))}
