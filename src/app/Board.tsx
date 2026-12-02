@@ -6,6 +6,7 @@ import { DesignView, type DesignId } from "./designs";
 import type {
   CalendarEvent,
   CalendarResponse,
+  ClimateResponse,
   Departure,
   DeparturesResponse,
   StopBoard,
@@ -99,6 +100,8 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
   const deps = usePoll<DeparturesResponse>("/api/departures", refresh.departures, !asleep);
   const weather = usePoll<WeatherResponse>("/api/weather", refresh.weather, !asleep);
   const cal = usePoll<CalendarResponse>("/api/calendar", refresh.calendar, !asleep);
+  // tado: sparsam abfragen (Limit ~100/Tag ohne Abo) – alle 15 min
+  const climate = usePoll<ClimateResponse>("/api/climate", 15 * 60_000, !asleep && Boolean(design));
 
   // Seite alle 6 h neu laden (gegen Speicherlecks / für neue Deployments)
   useEffect(() => {
@@ -132,6 +135,7 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
             notices,
             status: `${mock ? "Beispieldaten · " : ""}${stale ? `Keine Verbindung seit ${fmtTime(deps.lastOk)}` : deps.lastOk ? `Stand ${fmtTime(deps.lastOk)}` : ""}`,
             umbrellaThreshold,
+            climate: climate.data?.configured ? climate.data : null,
           }}
         />
         {asleep && <div className="sleep-overlay" onClick={onSleepTap} aria-label="Antippen zum Aktivieren" />}

@@ -57,3 +57,25 @@ export interface CalendarResponse {
   events: CalendarEvent[];
   error?: string;
 }
+
+export interface ClimateRoom {
+  name: string;
+  /** Ist-Temperatur in °C */
+  temperature: number;
+  /** Soll-Temperatur in °C, undefined = aus */
+  target?: number;
+  humidity?: number;
+  /** Heizleistung 0–100 % */
+  heatingPower: number;
+  /** z. B. "Fenster offen" */
+  note?: string;
+}
+
+export interface ClimateResponse {
+  updatedAt: string;
+  configured: boolean;
+  /** HOME | AWAY laut tado-Geofencing */
+  presence?: "HOME" | "AWAY";
+  rooms: ClimateRoom[];
+  error?: string;
+}

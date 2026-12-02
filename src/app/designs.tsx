@@ -5,7 +5,7 @@
  * Alle nutzen dasselbe ViewModel aus Board.tsx – nur Layout und Stil unterscheiden sich.
  */
 
-import type { CalendarEvent, Departure, StopBoard, WeatherResponse } from "@/lib/types";
+import type { CalendarEvent, ClimateResponse, Departure, StopBoard, WeatherResponse } from "@/lib/types";
 
 const TZ = "Europe/Berlin";
 
@@ -24,6 +24,7 @@ export interface ViewModel {
   notices: string[];
   status: string;
   umbrellaThreshold: number;
+  climate?: ClimateResponse | null;
 }
 
 /* ---------------- gemeinsame Aufbereitung ---------------- */
@@ -336,30 +337,52 @@ function DesignB({ vm }: { vm: ViewModel }) {
       </section>
 
       <aside className="b-side">
-        <div className="b-card b-clock">
-          <div className="b-time">{fmtTime(vm.now)}</div>
-          <div className="b-date">
-            {weekday(vm.now)}, {dateLong(vm.now)}
-          </div>
-        </div>
-        {w && rain && (
-          <div className="b-card b-weather">
-            <div className="b-w-top">
-              <div className="b-temp">{Math.round(w.current.temperature)}°</div>
-              <div>
-                <b>{weatherWord(w.current.weatherCode)}</b>
-                <span>
-                  {Math.round(w.today.min)}° / {Math.round(w.today.max)}°
-                </span>
-              </div>
-              <div className={`b-rain${rain.wet ? " wet" : ""}`}>
-                {rain.next3}%<small>Regen</small>
+        <div className="b-card b-clockweather">
+          <div className="b-cw-top">
+            <div>
+              <div className="b-time">{fmtTime(vm.now)}</div>
+              <div className="b-date">
+                {weekday(vm.now)}, {dateLong(vm.now)}
               </div>
             </div>
-            <Bars w={w} threshold={vm.umbrellaThreshold} />
-            <div className={`b-hint${rain.wet ? " wet" : ""}`}>{rain.text}</div>
+            {w && (
+              <div className="b-cw-temp">
+                <b>{Math.round(w.current.temperature)}°</b>
+                <span>{weatherWord(w.current.weatherCode)}</span>
+              </div>
+            )}
+          </div>
+          {w && rain && (
+            <>
+              <Bars w={w} threshold={vm.umbrellaThreshold} />
+              <div className={`b-hint${rain.wet ? " wet" : ""}`}>
+                {rain.text} · Regen {rain.next3}%
+              </div>
+            </>
+          )}
+        </div>
+
+        {vm.climate && (
+          <div className="b-card b-climate">
+            <div className="b-climate-head">
+              <b>Raumklima</b>
+              <span>{vm.climate.presence === "AWAY" ? "Abwesend" : "Zuhause"}</span>
+            </div>
+            <div className="b-rooms">
+              {vm.climate.rooms.map((r) => (
+                <div className={`b-room${r.heatingPower > 0 ? " heating" : ""}${r.target === undefined ? " off" : ""}`} key={r.name}>
+                  <span className="b-room-name">{r.name}</span>
+                  <span className="b-room-temp">{r.temperature.toFixed(1).replace(".", ",")}°</span>
+                  <span className="b-room-meta">
+                    {r.note ? r.note : r.target === undefined ? "aus" : r.heatingPower > 0 ? `heizt auf ${r.target}°` : `Soll ${r.target}°`}
+                  </span>
+                  {r.heatingPower > 0 && <span className="b-room-power" style={{ width: `${r.heatingPower}%` }} />}
+                </div>
+              ))}
+            </div>
           </div>
         )}
+
         <div className="b-card b-cal">
           <div className="b-cal-title">Termine</div>
           {vm.calendarConfigured && groups.length === 0 && <div className="x-empty">Keine Termine</div>}

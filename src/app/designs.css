@@ -1112,3 +1112,101 @@
 .b-lists:not(.many) .b-row {
   flex: 1;
 }
+
+/* ---- B: Uhr + Wetter zusammengefasst, Raumklima (tado) ---- */
+.dB {
+  --heat: #e8590c;
+  --heat-soft: #fdebe0;
+}
+.dB[data-theme="dark"] {
+  --heat: #fb923c;
+  --heat-soft: #3a2416;
+}
+.b-cw-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: calc(var(--u) * 1);
+}
+.b-clockweather .b-time {
+  font-size: calc(var(--u) * 5.4);
+}
+.b-cw-temp {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1;
+}
+.b-cw-temp b {
+  font-size: calc(var(--u) * 3.6);
+  font-weight: 700;
+}
+.b-cw-temp span {
+  font-size: calc(var(--u) * 1.3);
+  color: var(--muted);
+  margin-top: calc(var(--u) * 0.4);
+}
+.b-clockweather .x-bars {
+  height: calc(var(--u) * 3.2);
+}
+.b-climate-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: calc(var(--u) * 0.9);
+}
+.b-climate-head b {
+  font-size: calc(var(--u) * 1.7);
+  font-weight: 800;
+}
+.b-climate-head span {
+  font-size: calc(var(--u) * 1.2);
+  color: var(--muted);
+}
+.b-rooms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 0.8);
+}
+.b-room {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg);
+  border-radius: calc(var(--u) * 1.2);
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 1.1) calc(var(--u) * 1);
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.b-room.heating {
+  background: var(--heat-soft);
+}
+.b-room-name {
+  font-size: calc(var(--u) * 1.25);
+  font-weight: 600;
+  color: var(--muted);
+}
+.b-room-temp {
+  font-size: calc(var(--u) * 2.6);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.b-room-meta {
+  font-size: calc(var(--u) * 1.15);
+  color: var(--muted);
+}
+.b-room.heating .b-room-meta {
+  color: var(--heat);
+  font-weight: 700;
+}
+.b-room.off .b-room-temp {
+  color: var(--muted);
+}
+.b-room-power {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  background: var(--heat);
+  border-radius: 0 2px 2px 0;
+}
