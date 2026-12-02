@@ -155,7 +155,7 @@ export function LeaveButton({ home }: { home: SmartHome }) {
         setDone(true);
       }}
     >
-      {done ? "Alles aus – bis später!" : "Ich gehe – alles ausschalten"}
+      {done ? "Alles aus – bis später!" : "Alles ausschalten"}
     </button>
   );
 }
