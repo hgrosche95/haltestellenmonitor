@@ -357,10 +357,7 @@ function HomePage({ vm, home, style }: { vm: ViewModel; home: SmartHome | null; 
           {home && <LeaveButton home={home} />}
         </div>
         {home ? (
-          <>
-            <LightsCard home={home} />
-            <MusicCard home={home} />
-          </>
+          <LightsCard home={home} />
         ) : (
           <div className="b-card">
             <div className="x-empty">Licht, Steckdosen und Musik gibt es in der Tablet-App.</div>
@@ -369,6 +366,7 @@ function HomePage({ vm, home, style }: { vm: ViewModel; home: SmartHome | null; 
       </section>
       <aside className="b-side">
         <ClimateCard vm={vm} />
+        {home && <MusicCard home={home} />}
       </aside>
     </main>
   );

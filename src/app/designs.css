@@ -1895,15 +1895,32 @@ button.b-room {
 .b-home .b-smart-grid {
   grid-template-columns: repeat(3, 1fr);
 }
-.b-home .b-side > .b-climate {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+/* Raumklima kompakt, Musik darunter in der rechten Spalte */
+.b-home .b-room {
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 1.1) calc(var(--u) * 0.9);
+}
+.b-home .b-climate .b-room-temp {
+  font-size: calc(var(--u) * 2.6);
 }
 .b-home .b-rooms {
-  flex: 1;
-  grid-auto-rows: 1fr;
+  gap: calc(var(--u) * 0.8);
 }
-.b-home .b-room {
-  justify-content: center;
+.b-home .b-side .b-speakers {
+  grid-template-columns: 1fr;
+}
+.b-home .b-side .b-speaker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: calc(var(--u) * 1);
+}
+.b-home .b-side .b-volume {
+  grid-column: 1 / -1;
+}
+.b-home .b-side .b-transport {
+  gap: calc(var(--u) * 0.6);
+}
+/* Licht-Kacheln etwas höher, damit sie gut zu treffen sind */
+.b-home .b-dev {
+  min-height: calc(var(--u) * 8);
 }
