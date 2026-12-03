@@ -73,3 +73,13 @@ Die EFA-Schnittstelle (`efa.vrr.de`) ist öffentlich nutzbar, aber nicht offizie
 4. **Tablet:** Monitor einmalig mit `?key=<ACCESS_KEY>` öffnen – danach merkt sich das Gerät den Zugang.
 
 Räume und Abfrage-Budget stehen in `src/config.ts` (`TADO`). Die Raumdaten werden auf dem Server 15 min zwischengespeichert; zusätzlich gilt ein Tageslimit von 80 Abfragen (tado erlaubt ohne Abo 100). Prüfen: `/api/tado/status` bzw. `/api/tado/status?test=1` (kostet eine Abfrage).
+
+## Küchenleiste (`/kueche`)
+
+Ansicht für ein breites Display (z. B. 12,3" 1920×720) in der Küche:
+2 Timer mit Schnellwahl, Rezepte Schritt für Schritt (Zeitangaben wie „20 Minuten“
+lassen sich direkt als Timer starten), Uhr, nächste 701 und Musiksteuerung (in der App).
+
+Rezepte: „Neues Rezept“ → Link einer Rezeptseite einfügen (liest schema.org-Rezepte,
+z. B. Chefkoch) oder selbst eintippen. Gespeichert in Upstash Redis (`recipes:v1`).
+API: `GET/POST/DELETE /api/recipes`, `POST /api/recipes/import {url}`.

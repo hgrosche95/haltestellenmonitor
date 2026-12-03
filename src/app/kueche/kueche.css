@@ -1,0 +1,500 @@
+/* Küchenleiste – ausgelegt auf 1920×720, skaliert über --u mit der Höhe */
+.k-root {
+  --u: min(1vh, 0.42vw);
+  --bg: #f5f3ef;
+  --card: #ffffff;
+  --ink: #1d1b18;
+  --muted: #7b756c;
+  --line: #e6e1d8;
+  --accent: #e0592a;
+  --ok: #2f8f5b;
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 26% 1fr 22%;
+  gap: calc(2 * var(--u));
+  padding: calc(2.4 * var(--u));
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Plus Jakarta Sans Variable", "Inter Variable", system-ui, sans-serif;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+.k-root.dark {
+  --bg: #12110f;
+  --card: #1e1c19;
+  --ink: #f1ede6;
+  --muted: #9b948a;
+  --line: #2e2b27;
+}
+.k-root button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  background: none;
+}
+.k-root section {
+  min-height: 0;
+}
+.k-muted {
+  color: var(--muted);
+}
+
+/* ---------- Timer ---------- */
+.k-timers {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: calc(2 * var(--u));
+}
+.k-timer {
+  position: relative;
+  overflow: hidden;
+  background: var(--card);
+  border-radius: calc(3 * var(--u));
+  padding: calc(2.2 * var(--u)) calc(2.6 * var(--u));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+}
+.k-timer-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  transition: width 0.5s linear;
+  pointer-events: none;
+}
+.k-timer > * {
+  position: relative;
+}
+.k-timer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: calc(3 * var(--u));
+  font-weight: 600;
+  color: var(--muted);
+}
+.k-x {
+  font-size: calc(3 * var(--u));
+  padding: 0 calc(1 * var(--u));
+  color: var(--muted);
+}
+.k-time {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(13 * var(--u));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.k-timer.run .k-time {
+  color: var(--accent);
+}
+.k-timer-actions {
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  gap: calc(1.2 * var(--u));
+}
+.k-timer-actions button,
+.k-presets button {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  border-radius: calc(2 * var(--u));
+  height: calc(7.5 * var(--u));
+  font-size: calc(3.4 * var(--u));
+  font-weight: 600;
+}
+.k-timer-actions .main {
+  background: var(--ink);
+  color: var(--bg) !important;
+}
+.k-presets {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(1.2 * var(--u));
+  margin-top: calc(1.6 * var(--u));
+}
+.k-presets button {
+  height: auto;
+  font-size: calc(4.4 * var(--u));
+}
+.k-presets small {
+  font-size: 0.5em;
+  margin-left: 0.15em;
+  color: var(--muted);
+}
+.k-timer.ring {
+  background: var(--accent);
+  color: #fff;
+  animation: k-flash 1s steps(2) infinite;
+  cursor: pointer;
+}
+.k-timer.ring .k-timer-head {
+  color: #fff;
+}
+.k-timer-done {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1 * var(--u));
+}
+.k-timer-done b {
+  font-size: calc(10 * var(--u));
+}
+.k-timer-done span {
+  font-size: calc(2.8 * var(--u));
+  opacity: 0.9;
+}
+@keyframes k-flash {
+  50% {
+    filter: brightness(1.2);
+  }
+}
+
+/* ---------- Mitte: Rezepte ---------- */
+.k-main {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: calc(3 * var(--u));
+  padding: calc(2.4 * var(--u)) calc(3 * var(--u));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.k-list,
+.k-form,
+.k-recipe {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.k-list-head,
+.k-recipe-head {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--u));
+  margin-bottom: calc(2 * var(--u));
+}
+.k-list-head {
+  justify-content: space-between;
+}
+.k-root h2 {
+  margin: 0;
+  font-size: calc(4.4 * var(--u));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.k-recipe-head h2 {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-recipe-head .k-muted {
+  font-size: calc(3 * var(--u));
+  font-weight: 600;
+}
+.k-btn {
+  background: color-mix(in srgb, var(--ink) 7%, transparent) !important;
+  border-radius: 999px;
+  padding: calc(1.3 * var(--u)) calc(2.8 * var(--u));
+  font-size: calc(2.8 * var(--u)) !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+}
+.k-btn.primary {
+  background: var(--accent) !important;
+  color: #fff !important;
+}
+.k-btn.big {
+  align-self: flex-start;
+  padding: calc(1.8 * var(--u)) calc(4 * var(--u));
+  font-size: calc(3.2 * var(--u)) !important;
+  margin-top: auto;
+}
+.k-btn:disabled {
+  opacity: 0.4;
+}
+.k-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(1.6 * var(--u));
+  overflow-y: auto;
+  align-content: start;
+}
+.k-card {
+  position: relative;
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  border-radius: calc(2 * var(--u));
+  padding: calc(2 * var(--u)) calc(2.4 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.6 * var(--u));
+  cursor: pointer;
+}
+.k-card b {
+  font-size: calc(3.2 * var(--u));
+  padding-right: calc(5 * var(--u));
+  line-height: 1.2;
+}
+.k-card span {
+  font-size: calc(2.4 * var(--u));
+  color: var(--muted);
+}
+.k-del {
+  position: absolute;
+  top: calc(1 * var(--u));
+  right: calc(1 * var(--u));
+  font-size: calc(2.4 * var(--u)) !important;
+  color: var(--muted) !important;
+  padding: calc(0.8 * var(--u)) calc(1.4 * var(--u)) !important;
+  border-radius: 999px;
+}
+.k-del.warn {
+  background: #c62828 !important;
+  color: #fff !important;
+}
+.k-list > .k-muted,
+.k-form .k-muted {
+  font-size: calc(2.8 * var(--u));
+}
+
+.k-seg {
+  display: flex;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  border-radius: 999px;
+  padding: calc(0.5 * var(--u));
+}
+.k-seg button {
+  padding: calc(1.1 * var(--u)) calc(2.8 * var(--u));
+  border-radius: 999px;
+  font-size: calc(2.8 * var(--u));
+  font-weight: 600;
+  color: var(--muted) !important;
+}
+.k-seg button.on {
+  background: var(--card);
+  color: var(--ink) !important;
+}
+.k-form-body {
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.4 * var(--u));
+  min-height: 0;
+  flex: 1;
+}
+.k-form-body.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto 1fr;
+}
+.k-form input,
+.k-form textarea {
+  font: inherit;
+  font-size: calc(2.8 * var(--u));
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: calc(1.6 * var(--u));
+  padding: calc(1.4 * var(--u)) calc(2 * var(--u));
+  user-select: text;
+  resize: none;
+  min-height: 0;
+}
+.k-error {
+  color: #c62828;
+  font-size: calc(2.8 * var(--u));
+  margin: calc(1 * var(--u)) 0;
+}
+
+.k-recipe-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  overflow-y: auto;
+}
+.k-step {
+  margin: 0;
+  font-size: calc(5.4 * var(--u));
+  line-height: 1.3;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+.k-step.long {
+  font-size: calc(4 * var(--u));
+}
+.k-ingredients {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 2;
+  column-gap: calc(5 * var(--u));
+  font-size: calc(3.2 * var(--u));
+  line-height: 1.5;
+  width: 100%;
+  align-self: flex-start;
+}
+.k-ingredients li {
+  break-inside: avoid;
+  border-bottom: 1px solid var(--line);
+  padding: calc(0.4 * var(--u)) 0;
+}
+.k-recipe-foot {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--u));
+  margin-top: calc(1.6 * var(--u));
+}
+.k-nav {
+  width: calc(11 * var(--u));
+  height: calc(9 * var(--u));
+  border-radius: calc(2 * var(--u));
+  background: color-mix(in srgb, var(--ink) 8%, transparent) !important;
+  font-size: calc(6 * var(--u)) !important;
+  line-height: 1;
+}
+.k-nav:disabled {
+  opacity: 0.3;
+}
+.k-chips {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1.4 * var(--u));
+  flex-wrap: wrap;
+}
+.k-chip {
+  background: var(--accent) !important;
+  color: #fff !important;
+  border-radius: 999px;
+  padding: calc(1.4 * var(--u)) calc(2.6 * var(--u));
+  font-size: calc(2.8 * var(--u)) !important;
+  font-weight: 600 !important;
+}
+.k-dots {
+  display: flex;
+  gap: calc(0.8 * var(--u));
+  flex-wrap: wrap;
+  max-width: 50%;
+}
+.k-dots i {
+  width: calc(1.4 * var(--u));
+  height: calc(1.4 * var(--u));
+  border-radius: 50%;
+  background: var(--line);
+  cursor: pointer;
+}
+.k-dots i.on {
+  background: var(--accent);
+}
+
+/* ---------- Rechte Spalte ---------- */
+.k-side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2 * var(--u));
+}
+.k-clock {
+  font-size: calc(12 * var(--u));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.k-clock small {
+  display: block;
+  font-size: calc(2.8 * var(--u));
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
+  margin-top: calc(1 * var(--u));
+}
+.k-tram,
+.k-music {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: calc(3 * var(--u));
+  padding: calc(2 * var(--u)) calc(2.4 * var(--u));
+  font-size: calc(2.6 * var(--u));
+}
+.k-tram-head {
+  display: flex;
+  align-items: center;
+  gap: calc(1.2 * var(--u));
+  font-weight: 600;
+  color: var(--muted);
+}
+.k-line {
+  background: #d32f2f;
+  color: #fff;
+  border-radius: calc(0.8 * var(--u));
+  padding: calc(0.2 * var(--u)) calc(1.2 * var(--u));
+  font-weight: 800;
+}
+.k-leave {
+  font-size: calc(5.6 * var(--u));
+  font-weight: 700;
+  margin: calc(0.8 * var(--u)) 0 calc(0.4 * var(--u));
+}
+.k-leave.hurry {
+  color: var(--accent);
+}
+.k-music-name {
+  font-weight: 600;
+  margin-bottom: calc(1.2 * var(--u));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-music-row {
+  display: flex;
+  align-items: center;
+  gap: calc(0.8 * var(--u));
+}
+.k-music-row button {
+  flex: 1;
+  height: calc(6.5 * var(--u));
+  border-radius: calc(1.6 * var(--u));
+  background: color-mix(in srgb, var(--ink) 7%, transparent) !important;
+  font-size: calc(3 * var(--u)) !important;
+}
+.k-music-row .main {
+  background: var(--ink) !important;
+  color: var(--bg) !important;
+}
+.k-music-row span {
+  min-width: calc(4 * var(--u));
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hochformat / schmal (Handy, Tablet hochkant): untereinander */
+@media (max-aspect-ratio: 4/3) {
+  .k-root {
+    --u: min(0.9vw, 0.6vh);
+    position: static;
+    min-height: 100vh;
+    grid-template-columns: 1fr;
+    overflow: auto;
+  }
+  .k-timers {
+    grid-template-rows: none;
+    grid-template-columns: 1fr 1fr;
+    height: calc(42 * var(--u));
+  }
+  .k-main {
+    min-height: calc(70 * var(--u));
+  }
+  .k-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
