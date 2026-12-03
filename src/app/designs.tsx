@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import { HERO } from "@/config";
 import { LeaveButton, LightsCard, MusicCard, useSmartHome, type SmartHome } from "./smarthome";
 import type { CalendarEvent, ClimateResponse, ClimateRoom, Departure, StopBoard, WeatherResponse } from "@/lib/types";
 
@@ -378,8 +379,10 @@ function DeparturesPage({ vm, style }: { vm: ViewModel; style?: React.CSSPropert
   const groups = vm.events ? groupEvents(vm.events, vm.now) : [];
   const many = (vm.stops?.length ?? 0) > 2;
 
-  // nächste Verbindung über alle sichtbaren Haltestellen
-  const all = (vm.stops ?? []).flatMap((st) => prepare(st, vm.now).filter((d) => !d.cancelled).map((d) => ({ st, d })));
+  // Große Anzeige oben: nur die nächste erreichbare Bahn laut HERO (config.ts)
+  const all = (vm.stops ?? [])
+    .filter((st) => st.label === HERO.stop)
+    .flatMap((st) => prepare(st, vm.now).filter((d) => !d.cancelled && HERO.lines.includes(d.line)).map((d) => ({ st, d })));
   const hero = all.sort((x, y) => x.d.leaveMins - y.d.leaveMins)[0];
 
   return (

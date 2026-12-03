@@ -219,6 +219,12 @@ export const TADO = {
   dailyBudget: 80,
 };
 
+/** Große „Los in X min“-Anzeige oben: nur diese Haltestelle und Linien */
+export const HERO = {
+  stop: "Münsterplatz",
+  lines: ["701"],
+};
+
 /**
  * Lampen, Steckdosen & Lautsprecher aus Google Home (nur in der Android-App).
  * devices: Lampen/Steckdosen wie in der Google-Home-App benannt, in dieser
