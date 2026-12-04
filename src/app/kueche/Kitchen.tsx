@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HERO } from "@/config";
-import type { DeparturesResponse } from "@/lib/types";
+import type { ClimateResponse, ClimateRoom, DeparturesResponse } from "@/lib/types";
 import type { Recipe } from "@/lib/recipes";
 import { findDurations } from "@/lib/durations";
 import { useSmartHome, type SmartHome } from "../smarthome";
@@ -23,7 +23,7 @@ interface Timer {
 }
 
 const EMPTY: Timer = { label: "", total: 0, endsAt: null, left: 0 };
-const PRESETS = [1, 3, 5, 8, 10, 15, 20, 30];
+const PRESETS = [1, 3, 5, 6, 8, 10, 12, 15, 20, 25, 30, 45];
 const STORE_KEY = "kueche:timers";
 
 function remaining(t: Timer, now: number) {
@@ -155,7 +155,7 @@ function TimerCard({ t, i, now, update }: { t: Timer; i: number; now: number; up
         <>
           <div className="k-time">{fmt(left)}</div>
           <div className="k-timer-actions">
-            <button onClick={() => add(-60)}>−1</button>
+            <button onClick={() => add(-30)}>−30 s</button>
             <button
               className="main"
               onClick={() =>
@@ -164,7 +164,7 @@ function TimerCard({ t, i, now, update }: { t: Timer; i: number; now: number; up
             >
               {running ? "Pause" : "Weiter"}
             </button>
-            <button onClick={() => add(60)}>+1</button>
+            <button onClick={() => add(30)}>+30 s</button>
           </div>
         </>
       )}
@@ -367,39 +367,125 @@ function useNext701() {
   return data;
 }
 
-function NextTram({ data, now }: { data: DeparturesResponse | null; now: number }) {
-  const stop = data?.stops.find((s) => s.label === HERO.stop);
-  const walk = stop?.walkMinutes ?? 0;
-  const next = stop?.departures
-    .filter((d) => !d.cancelled && HERO.lines.includes(d.line))
-    .map((d) => {
-      const t = new Date(d.estimated ?? d.planned).getTime();
-      return { d, t, leave: Math.floor((t - walk * 60_000 - now) / 60_000) };
-    })
-    .filter((x) => x.leave >= -1)
-    .sort((a, b) => a.t - b.t)
-    .slice(0, 2);
+const TRAMS = [
+  { stop: HERO.stop, lines: HERO.lines },
+  { stop: "St. Vinzenz", lines: ["704"] },
+];
 
+function Trams({ data, now }: { data: DeparturesResponse | null; now: number }) {
   return (
     <div className="k-tram">
-      <div className="k-tram-head">
-        <span className="k-line">{HERO.lines[0]}</span>
-        <span>{HERO.stop}</span>
-      </div>
-      {!next?.length ? (
-        <div className="k-muted">{data ? "Keine Abfahrt" : "…"}</div>
-      ) : (
-        <>
-          <div className={`k-leave${next[0].leave <= 2 ? " hurry" : ""}`}>
-            {next[0].leave <= 0 ? "Jetzt los!" : `in ${next[0].leave} min los`}
+      {TRAMS.map(({ stop: label, lines }) => {
+        const stop = data?.stops.find((s) => s.label === label);
+        const walk = stop?.walkMinutes ?? 0;
+        const next = (stop?.departures ?? [])
+          .filter((d) => !d.cancelled && lines.includes(d.line))
+          .map((d) => {
+            const t = new Date(d.estimated ?? d.planned).getTime();
+            return { d, t, leave: Math.floor((t - walk * 60_000 - now) / 60_000) };
+          })
+          .filter((x) => x.leave >= -1)
+          .sort((a, b) => a.t - b.t);
+        const n = next[0];
+        return (
+          <div className="k-tram-row" key={label}>
+            <span className={`k-line l${lines[0]}`}>{lines[0]}</span>
+            <div className="k-tram-info">
+              <b className={n && n.leave <= 2 ? "hurry" : ""}>{!n ? (data ? "keine Abfahrt" : "…") : n.leave <= 0 ? "Jetzt los!" : `in ${n.leave} min los`}</b>
+              <span className="k-muted">
+                {n
+                  ? `${new Date(n.t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}${n.d.delayMinutes ? ` +${n.d.delayMinutes}` : ""} → ${n.d.destination}${next[1] ? ` · dann ${next[1].leave} min` : ""}`
+                  : label}
+              </span>
+            </div>
           </div>
-          <div className="k-muted">
-            ab {new Date(next[0].t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}
-            {next[0].d.delayMinutes ? ` (+${next[0].d.delayMinutes})` : ""} → {next[0].d.destination}
-            {next[1] && ` · nächste in ${next[1].leave} min`}
+        );
+      })}
+    </div>
+  );
+}
+
+/* Heizung: Soll-Temperatur je Raum in 0,5°-Schritten (Befehl geht erst nach kurzer Pause raus, spart tado-Anfragen) */
+function useClimate() {
+  const [data, setData] = useState<ClimateResponse | null>(null);
+  const load = useCallback(() => {
+    fetch("/api/climate", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setData(d))
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    load();
+    const id = setInterval(load, 5 * 60_000);
+    return () => clearInterval(id);
+  }, [load]);
+  return { data, load };
+}
+
+function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
+  const [pending, setPending] = useState<Record<number, number | null>>({});
+  const [error, setError] = useState(false);
+  const timers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+  const rooms = climate.data?.rooms ?? [];
+  if (!climate.data?.configured || !rooms.length) return null;
+
+  const send = (r: ClimateRoom, body: object) =>
+    fetch("/api/climate/room", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: r.id, ...body }) })
+      .then((res) => {
+        if (!res.ok) throw new Error();
+        setError(false);
+      })
+      .catch(() => setError(true))
+      .finally(() => {
+        setPending((p) => {
+          const { [r.id!]: _, ...rest } = p;
+          return rest;
+        });
+        climate.load();
+      });
+
+  const change = (r: ClimateRoom, delta: number) => {
+    if (r.id === undefined) return;
+    const id = r.id;
+    const cur = pending[id] !== undefined ? pending[id] : r.target ?? null;
+    const next = cur === null ? (delta > 0 ? 19 : null) : Math.round((cur + delta) * 2) / 2;
+    const value = next === null || next < 5 ? null : Math.min(25, next);
+    setPending((p) => ({ ...p, [id]: value }));
+    clearTimeout(timers.current[id]);
+    timers.current[id] = setTimeout(() => send(r, value === null ? { action: "off" } : { action: "set", temperature: value }), 1500);
+  };
+
+  // Küche zuerst
+  const sorted = [...rooms].sort((a, b) => Number(/küche/i.test(b.name)) - Number(/küche/i.test(a.name)));
+
+  return (
+    <div className="k-heat">
+      {sorted.map((r) => {
+        const target = r.id !== undefined && pending[r.id] !== undefined ? pending[r.id] : r.target ?? null;
+        return (
+          <div key={r.name} className={`k-heat-row${r.heatingPower > 0 ? " on" : ""}`}>
+            <span className="k-heat-name">
+              {r.name}
+              <small>{Number.isFinite(r.temperature) ? `${r.temperature.toFixed(1).replace(".", ",")}°` : "–"}</small>
+            </span>
+            <button onClick={() => change(r, -0.5)} disabled={target === null}>
+              −
+            </button>
+            <span className={`k-heat-target${r.id !== undefined && pending[r.id] !== undefined ? " pending" : ""}`}>
+              {target === null ? "aus" : `${String(target).replace(".", ",")}°`}
+            </span>
+            <button onClick={() => change(r, 0.5)}>+</button>
+            {r.manual && pending[r.id!] === undefined ? (
+              <button className="k-heat-auto" onClick={() => send(r, { action: "resume" })} title="Zurück zum Zeitplan">
+                ⟲
+              </button>
+            ) : (
+              <span className="k-heat-auto" />
+            )}
           </div>
-        </>
-      )}
+        );
+      })}
+      {error && <div className="k-error">tado nicht erreichbar</div>}
     </div>
   );
 }
@@ -434,6 +520,7 @@ export function Kitchen() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [view, setView] = useState<{ kind: "list" } | { kind: "new" } | { kind: "recipe"; r: Recipe }>({ kind: "list" });
   const departures = useNext701();
+  const climate = useClimate();
   const home = useSmartHome();
 
   useEffect(() => {
@@ -488,7 +575,8 @@ export function Kitchen() {
           {date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}
           <small>{date.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</small>
         </div>
-        <NextTram data={departures} now={now} />
+        <Trams data={departures} now={now} />
+        <Heating climate={climate} />
         {home && <Music home={home} />}
       </section>
     </div>

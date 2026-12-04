@@ -11,7 +11,7 @@
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-columns: 26% 1fr 22%;
+  grid-template-columns: 25% 1fr 25%;
   gap: calc(2 * var(--u));
   padding: calc(2.4 * var(--u));
   background: var(--bg);
@@ -115,12 +115,12 @@
   flex: 1;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: calc(1.2 * var(--u));
-  margin-top: calc(1.6 * var(--u));
+  gap: calc(1 * var(--u));
+  margin-top: calc(1.4 * var(--u));
 }
 .k-presets button {
   height: auto;
-  font-size: calc(4.4 * var(--u));
+  font-size: calc(3.8 * var(--u));
 }
 .k-presets small {
   font-size: 0.5em;
@@ -404,21 +404,23 @@
   gap: calc(2 * var(--u));
 }
 .k-clock {
-  font-size: calc(12 * var(--u));
+  display: flex;
+  align-items: baseline;
+  gap: calc(1.6 * var(--u));
+  font-size: calc(8 * var(--u));
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 .k-clock small {
-  display: block;
-  font-size: calc(2.8 * var(--u));
+  font-size: calc(2.6 * var(--u));
   font-weight: 500;
   letter-spacing: 0;
   color: var(--muted);
-  margin-top: calc(1 * var(--u));
 }
 .k-tram,
+.k-heat,
 .k-music {
   background: var(--card);
   border: 1px solid var(--line);
@@ -426,27 +428,97 @@
   padding: calc(2 * var(--u)) calc(2.4 * var(--u));
   font-size: calc(2.6 * var(--u));
 }
-.k-tram-head {
+.k-side {
+  gap: calc(1.6 * var(--u)) !important;
+}
+.k-tram {
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.4 * var(--u));
+}
+.k-tram-row {
   display: flex;
   align-items: center;
-  gap: calc(1.2 * var(--u));
-  font-weight: 600;
-  color: var(--muted);
+  gap: calc(1.6 * var(--u));
 }
 .k-line {
   background: #d32f2f;
   color: #fff;
   border-radius: calc(0.8 * var(--u));
-  padding: calc(0.2 * var(--u)) calc(1.2 * var(--u));
+  padding: calc(0.4 * var(--u)) calc(1.2 * var(--u));
   font-weight: 800;
+  font-size: calc(3 * var(--u));
 }
-.k-leave {
-  font-size: calc(5.6 * var(--u));
-  font-weight: 700;
-  margin: calc(0.8 * var(--u)) 0 calc(0.4 * var(--u));
+.k-line.l704 {
+  background: #1565c0;
 }
-.k-leave.hurry {
+.k-tram-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.k-tram-info b {
+  font-size: calc(3.6 * var(--u));
+  line-height: 1.15;
+}
+.k-tram-info b.hurry {
   color: var(--accent);
+}
+.k-tram-info span {
+  font-size: calc(2.2 * var(--u));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-heat {
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.6 * var(--u));
+  padding-top: calc(1.4 * var(--u)) !important;
+  padding-bottom: calc(1.4 * var(--u)) !important;
+}
+.k-heat-row {
+  display: grid;
+  grid-template-columns: 1fr calc(6 * var(--u)) calc(9 * var(--u)) calc(6 * var(--u)) calc(4.5 * var(--u));
+  align-items: center;
+  gap: calc(0.6 * var(--u));
+}
+.k-heat-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-heat-name small {
+  margin-left: calc(1 * var(--u));
+  font-weight: 500;
+  color: var(--muted);
+}
+.k-heat-row.on .k-heat-name small {
+  color: var(--accent);
+}
+.k-heat-row button {
+  height: calc(5.2 * var(--u));
+  border-radius: calc(1.4 * var(--u));
+  background: color-mix(in srgb, var(--ink) 7%, transparent) !important;
+  font-size: calc(3 * var(--u)) !important;
+  font-weight: 600 !important;
+}
+.k-heat-row button:disabled {
+  opacity: 0.3;
+}
+.k-heat-target {
+  text-align: center;
+  font-weight: 700;
+  font-size: calc(3 * var(--u));
+  font-variant-numeric: tabular-nums;
+}
+.k-heat-target.pending {
+  color: var(--accent);
+}
+.k-heat-row .k-heat-auto {
+  background: none !important;
+  color: var(--muted);
 }
 .k-music-name {
   font-weight: 600;
