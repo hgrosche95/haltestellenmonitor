@@ -114,13 +114,13 @@
 .k-presets {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: calc(1 * var(--u));
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(1.2 * var(--u));
   margin-top: calc(1.4 * var(--u));
 }
 .k-presets button {
   height: auto;
-  font-size: calc(3.8 * var(--u));
+  font-size: calc(5 * var(--u));
 }
 .k-presets small {
   font-size: 0.5em;
@@ -598,11 +598,8 @@
     gap: calc(1.6 * var(--u));
     min-height: 0;
   }
-  .k-presets {
-    grid-template-columns: repeat(3, 1fr);
-  }
   .k-presets button {
-    font-size: calc(3.6 * var(--u));
+    font-size: calc(5.6 * var(--u));
   }
   .k-time {
     font-size: calc(11 * var(--u));

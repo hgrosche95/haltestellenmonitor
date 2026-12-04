@@ -23,7 +23,7 @@ interface Timer {
 }
 
 const EMPTY: Timer = { label: "", total: 0, endsAt: null, left: 0 };
-const PRESETS = [1, 3, 5, 6, 8, 10, 12, 15, 20, 25, 30, 45];
+const PRESETS = [3, 5, 6, 10, 15, 20];
 const STORE_KEY = "kueche:timers";
 
 function remaining(t: Timer, now: number) {
