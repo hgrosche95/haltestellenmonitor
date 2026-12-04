@@ -549,22 +549,178 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Hochformat / schmal (Handy, Tablet hochkant): untereinander */
-@media (max-aspect-ratio: 4/3) {
+/* Breites Display (Theke, ~2.67:1): alles nebeneinander in drei Spalten */
+.k-cook {
+  display: contents;
+}
+.k-info {
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.6 * var(--u));
+  min-height: 0;
+}
+.k-info > .k-side {
+  display: contents;
+}
+.k-tabs {
+  display: none;
+}
+
+/* Schmalere Displays (Fire HD 8, Tablets, Handy): zwei Ansichten mit Umschalter */
+@media (max-aspect-ratio: 2/1) {
+  .k-root {
+    --u: min(0.92vh, 0.6vw);
+    display: flex;
+    flex-direction: column;
+    gap: calc(1.4 * var(--u));
+    padding: calc(1.6 * var(--u));
+  }
+  .k-cook,
+  .k-info {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    gap: calc(1.6 * var(--u));
+  }
+  .k-root[data-page="cook"] .k-info,
+  .k-root[data-page="info"] .k-cook {
+    display: none;
+  }
+  .k-cook {
+    grid-template-columns: 34% 1fr;
+  }
+  .k-info {
+    grid-template-columns: 1fr 1fr;
+  }
+  .k-info > .k-side {
+    display: flex;
+    flex-direction: column;
+    gap: calc(1.6 * var(--u));
+    min-height: 0;
+  }
+  .k-presets {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .k-presets button {
+    font-size: calc(3.6 * var(--u));
+  }
+  .k-time {
+    font-size: calc(11 * var(--u));
+  }
+  .k-step {
+    font-size: calc(4.8 * var(--u));
+  }
+  .k-step.long {
+    font-size: calc(3.6 * var(--u));
+  }
+
+  /* Info-Ansicht: groß und aus der Entfernung lesbar */
+  .k-info .k-clock {
+    font-size: calc(14 * var(--u));
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(0.6 * var(--u));
+  }
+  .k-info .k-clock small {
+    font-size: calc(3.2 * var(--u));
+  }
+  .k-info .k-tram {
+    flex: 1;
+    justify-content: space-around;
+    font-size: calc(3 * var(--u));
+  }
+  .k-info .k-line {
+    font-size: calc(4.4 * var(--u));
+    padding: calc(0.6 * var(--u)) calc(1.6 * var(--u));
+  }
+  .k-info .k-tram-info b {
+    font-size: calc(5.6 * var(--u));
+  }
+  .k-info .k-tram-info span {
+    font-size: calc(2.8 * var(--u));
+    white-space: normal;
+  }
+  .k-info .k-heat {
+    flex: 1;
+    justify-content: space-around;
+    font-size: calc(3.2 * var(--u));
+  }
+  .k-info .k-heat-row {
+    grid-template-columns: 1fr calc(8 * var(--u)) calc(11 * var(--u)) calc(8 * var(--u)) calc(6 * var(--u));
+    gap: calc(1 * var(--u));
+  }
+  .k-info .k-heat-row button {
+    height: calc(7.5 * var(--u));
+    font-size: calc(4 * var(--u)) !important;
+  }
+  .k-info .k-heat-target {
+    font-size: calc(4 * var(--u));
+  }
+  .k-info .k-heat-name small {
+    display: block;
+    margin-left: 0;
+  }
+  .k-info .k-music-row button {
+    height: calc(8 * var(--u));
+    font-size: calc(3.6 * var(--u)) !important;
+  }
+
+  .k-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: calc(1 * var(--u));
+    flex: none;
+  }
+  .k-tabs button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(1.4 * var(--u));
+    height: calc(7 * var(--u));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 6%, transparent) !important;
+    color: var(--muted) !important;
+    font-size: calc(3 * var(--u)) !important;
+    font-weight: 600 !important;
+  }
+  .k-tabs button.on {
+    background: var(--card) !important;
+    color: var(--ink) !important;
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .k-tab-timer,
+  .k-tab-clock {
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .k-tab-clock {
+    color: var(--muted);
+  }
+  .k-tab-timer.ring {
+    background: var(--accent);
+    color: #fff;
+    border-radius: 999px;
+    padding: 0 calc(1.2 * var(--u));
+  }
+}
+
+/* Hochformat (Handy, Tablet hochkant) */
+@media (max-aspect-ratio: 1/1) {
   .k-root {
     --u: min(0.9vw, 0.6vh);
-    position: static;
-    min-height: 100vh;
+  }
+  .k-cook {
     grid-template-columns: 1fr;
-    overflow: auto;
+    grid-template-rows: calc(40 * var(--u)) 1fr;
   }
   .k-timers {
     grid-template-rows: none;
     grid-template-columns: 1fr 1fr;
-    height: calc(42 * var(--u));
   }
-  .k-main {
-    min-height: calc(70 * var(--u));
+  .k-info {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
   }
   .k-cards {
     grid-template-columns: 1fr 1fr;

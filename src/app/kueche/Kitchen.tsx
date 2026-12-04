@@ -538,47 +538,86 @@ export function Kitchen() {
   const ringing = timers.some((t) => t.endsAt !== null && remaining(t, now) <= 0);
   useAlarm(ringing);
 
+  // Auf schmaleren Displays (z. B. Fire HD 8) zwei Ansichten: Kochen | Bahn & Heizung
+  const [page, setPage] = useState<"cook" | "info">("cook");
+  const [touched, setTouched] = useState(0);
+  useEffect(() => {
+    if (ringing) setPage("cook");
+  }, [ringing]);
+  useEffect(() => {
+    if (page !== "info") return;
+    const id = setTimeout(() => setPage("cook"), 120_000); // nach 2 min zurück zum Kochen
+    return () => clearTimeout(id);
+  }, [page, touched]);
+
+  const running = timers
+    .map((t, i) => ({ t, i, left: remaining(t, now) }))
+    .filter((x) => x.t.endsAt !== null || x.t.left > 0);
+
   const date = new Date(now);
   const night = date.getHours() >= 20 || date.getHours() < 7;
 
   return (
-    <div className={`k-root${night ? " dark" : ""}`}>
-      <section className="k-timers">
-        {timers.map((t, i) => (
-          <TimerCard key={i} t={t} i={i} now={now} update={update} />
-        ))}
-      </section>
+    <div className={`k-root${night ? " dark" : ""}`} data-page={page} onPointerDown={() => setTouched(Date.now())}>
+      <div className="k-cook">
+        <section className="k-timers">
+          {timers.map((t, i) => (
+            <TimerCard key={i} t={t} i={i} now={now} update={update} />
+          ))}
+        </section>
 
-      <section className="k-main">
-        {view.kind === "recipe" ? (
-          <RecipeView r={view.r} onClose={() => setView({ kind: "list" })} startTimer={startFree} />
-        ) : view.kind === "new" ? (
-          <RecipeForm
-            onCancel={() => setView({ kind: "list" })}
-            onSaved={(r) => {
-              loadRecipes();
-              setView({ kind: "recipe", r });
-            }}
-          />
-        ) : (
-          <RecipeList
-            recipes={recipes}
-            onOpen={(r) => setView({ kind: "recipe", r })}
-            onNew={() => setView({ kind: "new" })}
-            onDelete={(r) => api(`/api/recipes?id=${encodeURIComponent(r.id)}`, { method: "DELETE" }).then(loadRecipes, loadRecipes)}
-          />
-        )}
-      </section>
+        <section className="k-main">
+          {view.kind === "recipe" ? (
+            <RecipeView r={view.r} onClose={() => setView({ kind: "list" })} startTimer={startFree} />
+          ) : view.kind === "new" ? (
+            <RecipeForm
+              onCancel={() => setView({ kind: "list" })}
+              onSaved={(r) => {
+                loadRecipes();
+                setView({ kind: "recipe", r });
+              }}
+            />
+          ) : (
+            <RecipeList
+              recipes={recipes}
+              onOpen={(r) => setView({ kind: "recipe", r })}
+              onNew={() => setView({ kind: "new" })}
+              onDelete={(r) => api(`/api/recipes?id=${encodeURIComponent(r.id)}`, { method: "DELETE" }).then(loadRecipes, loadRecipes)}
+            />
+          )}
+        </section>
+      </div>
 
-      <section className="k-side">
-        <div className="k-clock">
-          {date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}
-          <small>{date.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</small>
-        </div>
-        <Trams data={departures} now={now} />
-        <Heating climate={climate} />
-        {home && <Music home={home} />}
-      </section>
+      <div className="k-info">
+        <section className="k-side">
+          <div className="k-clock">
+            {date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}
+            <small>{date.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</small>
+          </div>
+          <Trams data={departures} now={now} />
+        </section>
+        <section className="k-side">
+          <Heating climate={climate} />
+          {home && <Music home={home} />}
+        </section>
+      </div>
+
+      <nav className="k-tabs">
+        <button className={page === "cook" ? "on" : ""} onClick={() => setPage("cook")}>
+          Kochen
+          {page === "info" &&
+            running.map((x) => (
+              <span key={x.i} className={`k-tab-timer${x.left <= 0 ? " ring" : ""}`}>
+                ⏱ {x.t.endsAt === null ? "⏸ " : ""}
+                {fmt(x.left)}
+              </span>
+            ))}
+        </button>
+        <button className={page === "info" ? "on" : ""} onClick={() => setPage("info")}>
+          Bahn & Heizung
+          {page === "cook" && <span className="k-tab-clock">{date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span>}
+        </button>
+      </nav>
     </div>
   );
 }
