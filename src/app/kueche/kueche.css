@@ -608,10 +608,17 @@
     font-size: calc(11 * var(--u));
   }
   .k-step {
-    font-size: calc(4.8 * var(--u));
+    font-size: calc(6.2 * var(--u));
+    line-height: 1.25;
   }
   .k-step.long {
-    font-size: calc(3.6 * var(--u));
+    font-size: calc(4.6 * var(--u));
+  }
+  .k-ingredients {
+    font-size: calc(4 * var(--u));
+  }
+  .k-recipe-head h2 {
+    font-size: calc(4.6 * var(--u));
   }
 
   /* Info-Ansicht: groß und aus der Entfernung lesbar */
@@ -643,18 +650,21 @@
   .k-info .k-heat {
     flex: 1;
     justify-content: space-around;
-    font-size: calc(3.2 * var(--u));
+    font-size: calc(4.2 * var(--u));
   }
   .k-info .k-heat-row {
-    grid-template-columns: 1fr calc(8 * var(--u)) calc(11 * var(--u)) calc(8 * var(--u)) calc(6 * var(--u));
+    grid-template-columns: 1fr calc(9 * var(--u)) calc(12 * var(--u)) calc(9 * var(--u)) calc(6 * var(--u));
     gap: calc(1 * var(--u));
   }
+  .k-info .k-heat-name small {
+    font-size: calc(3.4 * var(--u));
+  }
   .k-info .k-heat-row button {
-    height: calc(7.5 * var(--u));
-    font-size: calc(4 * var(--u)) !important;
+    height: calc(8.5 * var(--u));
+    font-size: calc(4.6 * var(--u)) !important;
   }
   .k-info .k-heat-target {
-    font-size: calc(4 * var(--u));
+    font-size: calc(5 * var(--u));
   }
   .k-info .k-heat-name small {
     display: block;
