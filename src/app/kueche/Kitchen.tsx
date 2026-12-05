@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * Küchenleiste – für ein breites Display (z. B. 12,3" 1920×720) in der Theke.
- * Links 2 Timer, Mitte Rezept Schritt für Schritt, rechts Uhr, nächste 701, Musik.
+ * Küche im Wohnraum-Stil. Fire HD 8 (und andere Tablets): zwei Seiten
+ * „Kochen“ (2 Timer, Rezepte Schritt für Schritt) und „Zuhause“ (Bahn, Heizung,
+ * Licht, Musik). Auf sehr breiten Displays (z. B. 1920×720) beides nebeneinander.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,7 +11,7 @@ import { HERO } from "@/config";
 import type { ClimateResponse, ClimateRoom, DeparturesResponse } from "@/lib/types";
 import type { Recipe } from "@/lib/recipes";
 import { findDurations } from "@/lib/durations";
-import { useSmartHome, type SmartHome } from "../smarthome";
+import { LeaveButton, LightSheet, useLongPress, useSmartHome, type SmartDevice, type SmartHome } from "../smarthome";
 import { useDeployReload } from "../useDeployReload";
 
 /* ------------------------------------------------------------------ */
@@ -38,6 +39,8 @@ function fmt(secs: number) {
   const ss = String(s % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
+
+const clock = (ms: number) => new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
 function useTimers() {
   const [timers, setTimers] = useState<Timer[]>([EMPTY, EMPTY]);
@@ -128,8 +131,7 @@ function TimerCard({ t, i, now, update }: { t: Timer; i: number; now: number; up
     });
 
   return (
-    <div className={`k-timer${done ? " ring" : ""}${running && !done ? " run" : ""}`} onClick={done ? () => update(i, () => EMPTY) : undefined}>
-      <div className="k-timer-bar" style={{ width: `${progress * 100}%` }} />
+    <div className={`k-timer${done ? " ring" : ""}${!idle && !done ? " run" : ""}`} onClick={done ? () => update(i, () => EMPTY) : undefined}>
       <div className="k-timer-head">
         <span>{t.label || `Timer ${i + 1}`}</span>
         {!idle && !done && (
@@ -141,7 +143,7 @@ function TimerCard({ t, i, now, update }: { t: Timer; i: number; now: number; up
       {done ? (
         <div className="k-timer-done">
           <b>Fertig!</b>
-          <span>Tippen zum Ausschalten · +{fmt(-left)}</span>
+          <span>seit {fmt(-left)} · tippen zum Ausschalten</span>
         </div>
       ) : idle ? (
         <div className="k-presets">
@@ -154,7 +156,16 @@ function TimerCard({ t, i, now, update }: { t: Timer; i: number; now: number; up
         </div>
       ) : (
         <>
-          <div className="k-time">{fmt(left)}</div>
+          <div className="k-run">
+            <svg className="k-ring" viewBox="0 0 132 132" aria-hidden>
+              <circle cx="66" cy="66" r="56" />
+              <circle cx="66" cy="66" r="56" className="k-ring-fill" strokeDasharray="352" strokeDashoffset={352 * (1 - progress)} transform="rotate(-90 66 66)" />
+            </svg>
+            <span className="k-run-text">
+              <span className="k-time">{fmt(left)}</span>
+              <small>{running ? `fertig um ${clock(t.endsAt!)}` : "pausiert"}</small>
+            </span>
+          </div>
           <div className="k-timer-actions">
             <button onClick={() => add(-30)}>−30 s</button>
             <button
@@ -295,6 +306,8 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
   const touch = useRef<number | null>(null);
 
   const go = (d: number) => setStep((s) => Math.min(total - 1, Math.max(-1, s + d)));
+  // Zeitangaben im Text hervorheben
+  const parts = text && durations.length ? text.split(new RegExp(`(${durations.map((d) => d.label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`)) : [text];
 
   return (
     <div
@@ -312,7 +325,12 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
           ‹ Rezepte
         </button>
         <h2>{r.title}</h2>
-        <span className="k-muted">{step < 0 ? "Zutaten" : `Schritt ${step + 1} / ${total}`}</span>
+        <span className="k-step-no">{step < 0 ? "Zutaten" : `Schritt ${step + 1} von ${total}`}</span>
+      </div>
+      <div className="k-progress">
+        {[-1, ...r.steps.map((_, i) => i)].map((i) => (
+          <i key={i} className={i <= step ? "on" : ""} onClick={() => setStep(i)} />
+        ))}
       </div>
 
       <div className="k-recipe-body">
@@ -322,7 +340,9 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
             {r.ingredients.length ? r.ingredients.map((x, i) => <li key={i}>{x}</li>) : <li className="k-muted">Keine Zutatenliste</li>}
           </ul>
         ) : (
-          <p className={`k-step${text && text.length > 260 ? " long" : ""}`}>{text}</p>
+          <p className={`k-step${text && text.length > 260 ? " long" : ""}`}>
+            <span>{parts.map((x, i) => (i % 2 ? <mark key={i}>{x}</mark> : x))}</span>
+          </p>
         )}
       </div>
 
@@ -333,16 +353,20 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
         <div className="k-chips">
           {durations.map((d) => (
             <button key={d.label} className="k-chip" onClick={() => startTimer(d.seconds, d.label)}>
-              ⏱ {d.label} starten
+              <svg viewBox="0 0 24 24" aria-hidden>
+                <circle cx="12" cy="13" r="8" />
+                <path d="M12 9v4l2.5 2M9 2h6" />
+              </svg>
+              {d.label} Timer starten
             </button>
           ))}
-          <div className="k-dots">
-            {[-1, ...r.steps.map((_, i) => i)].map((i) => (
-              <i key={i} className={i === step ? "on" : ""} onClick={() => setStep(i)} />
-            ))}
-          </div>
+          {step >= 0 && (
+            <button className="k-chip soft" onClick={() => setStep(-1)}>
+              Zutaten
+            </button>
+          )}
         </div>
-        <button className="k-nav" disabled={step >= total - 1} onClick={() => go(1)}>
+        <button className="k-nav next" disabled={step >= total - 1} onClick={() => go(1)}>
           ›
         </button>
       </div>
@@ -392,10 +416,10 @@ function Trams({ data, now }: { data: DeparturesResponse | null; now: number }) 
           <div className="k-tram-row" key={label}>
             <span className={`k-line l${lines[0]}`}>{lines[0]}</span>
             <div className="k-tram-info">
-              <b className={n && n.leave <= 2 ? "hurry" : ""}>{!n ? (data ? "keine Abfahrt" : "…") : n.leave <= 0 ? "Jetzt los!" : `in ${n.leave} min los`}</b>
+              <b className={n && n.leave <= 2 ? "hurry" : ""}>{!n ? (data ? "keine Abfahrt" : "…") : n.leave <= 0 ? "Jetzt los" : `Los in ${n.leave} min`}</b>
               <span className="k-muted">
                 {n
-                  ? `${new Date(n.t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}${n.d.delayMinutes ? ` +${n.d.delayMinutes}` : ""} → ${n.d.destination}${next[1] ? ` · dann ${next[1].leave} min` : ""}`
+                  ? `${n.d.destination} · ab ${clock(n.t)}${n.d.delayMinutes ? ` +${n.d.delayMinutes}` : ""}${next[1] ? ` · danach ${clock(next[1].t)}` : ""}`
                   : label}
               </span>
             </div>
@@ -461,14 +485,25 @@ function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
 
   return (
     <div className="k-heat">
+      <div className="k-card-head">
+        <b>Heizung</b>
+        <span className="k-muted">{climate.data.presence === "AWAY" ? "Abwesend" : "Zuhause"}</span>
+      </div>
       {sorted.map((r) => {
         const target = r.id !== undefined && pending[r.id] !== undefined ? pending[r.id] : r.target ?? null;
         return (
-          <div key={r.name} className={`k-heat-row${r.heatingPower > 0 ? " on" : ""}`}>
+          <div key={r.name} className={`k-heat-row${r.heatingPower > 0 ? " on" : ""}${/küche/i.test(r.name) ? " here" : ""}`}>
             <span className="k-heat-name">
-              {r.name}
-              <small>{Number.isFinite(r.temperature) ? `${r.temperature.toFixed(1).replace(".", ",")}°` : "–"}</small>
+              <b>{r.name}</b>
+              {r.manual && pending[r.id!] === undefined ? (
+                <button className="k-heat-auto" onClick={() => send(r, { action: "resume" })}>
+                  {r.heatingPower > 0 ? "heizt · " : ""}manuell · ↺ Zeitplan
+                </button>
+              ) : (
+                <small>{r.note ?? (r.heatingPower > 0 ? "heizt" : target === null ? "aus" : "Zeitplan")}</small>
+              )}
             </span>
+            <span className="k-heat-temp">{Number.isFinite(r.temperature) ? `${r.temperature.toFixed(1).replace(".", ",")}°` : "–"}</span>
             <button onClick={() => change(r, -0.5)} disabled={target === null}>
               −
             </button>
@@ -476,13 +511,6 @@ function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
               {target === null ? "aus" : `${String(target).replace(".", ",")}°`}
             </span>
             <button onClick={() => change(r, 0.5)}>+</button>
-            {r.manual && pending[r.id!] === undefined ? (
-              <button className="k-heat-auto" onClick={() => send(r, { action: "resume" })} title="Zurück zum Zeitplan">
-                ⟲
-              </button>
-            ) : (
-              <span className="k-heat-auto" />
-            )}
           </div>
         );
       })}
@@ -498,18 +526,86 @@ function Music({ home }: { home: SmartHome }) {
   const b = home.bridge;
   return (
     <div className="k-music">
-      <div className="k-music-name">♪ {sp.name}</div>
-      <div className="k-music-row">
-        <button onClick={() => b.skip?.(sp.id, -1)}>⏮</button>
-        <button className="main" onClick={() => b.setPlaying?.(sp.id, !sp.playing)}>
-          {sp.playing ? "⏸" : "▶"}
+      <div className="k-music-top">
+        <span className="k-music-name">
+          <small>{sp.playing ? "spielt" : "pausiert"}</small>
+          <b>{sp.name}</b>
+        </span>
+        <button aria-label="Zurück" onClick={() => b.skip?.(sp.id, -1)}>
+          ⏮
         </button>
-        <button onClick={() => b.skip?.(sp.id, 1)}>⏭</button>
-        <button onClick={() => b.setVolume?.(sp.id, Math.max(0, (sp.volume ?? 20) - 5))}>−</button>
-        <span>{sp.volume ?? "–"}</span>
-        <button onClick={() => b.setVolume?.(sp.id, Math.min(100, (sp.volume ?? 20) + 5))}>+</button>
+        <button className="main" aria-label={sp.playing ? "Pause" : "Abspielen"} onClick={() => b.setPlaying?.(sp.id, !sp.playing)}>
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path fill="currentColor" d={sp.playing ? "M6 5h4v14H6zm8 0h4v14h-4z" : "M8 5v14l11-7z"} />
+          </svg>
+        </button>
+        <button aria-label="Weiter" onClick={() => b.skip?.(sp.id, 1)}>
+          ⏭
+        </button>
+      </div>
+      <div className="k-music-row">
+        <button aria-label="Leiser" onClick={() => b.setVolume?.(sp.id, Math.max(0, (sp.volume ?? 20) - 5))}>
+          −
+        </button>
+        <span className="k-vol">
+          <i style={{ width: `${sp.volume ?? 0}%` }} />
+        </span>
+        <span className="k-vol-no">{sp.volume ?? "–"}</span>
+        <button aria-label="Lauter" onClick={() => b.setVolume?.(sp.id, Math.min(100, (sp.volume ?? 20) + 5))}>
+          +
+        </button>
       </div>
     </div>
+  );
+}
+
+function Lights({ home }: { home: SmartHome }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const lights = home.state.devices.filter((d) => d.kind !== "speaker");
+  if (home.state.status !== "ready" || lights.length === 0) return null;
+  const sheet = lights.find((d) => d.id === open);
+  return (
+    <div className={`k-lights n${Math.min(lights.length, 4)}`}>
+      {lights.slice(0, 4).map((d) => (
+        <LightTile key={d.id} d={d} onToggle={() => home.bridge.setOn(d.id, !d.on)} onLong={() => d.dimmable && setOpen(d.id)} />
+      ))}
+      {sheet && (
+        <LightSheet
+          d={sheet}
+          onLevel={(p) => home.bridge.setLevel(sheet.id, p)}
+          onOff={() => home.bridge.setOn(sheet.id, false)}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function LightTile({ d, onToggle, onLong }: { d: SmartDevice; onToggle: () => void; onLong: () => void }) {
+  const press = useLongPress(onToggle, onLong);
+  const strip = /led|leiste|strip/i.test(d.name);
+  return (
+    <button className={`k-light${d.on ? " on" : ""}`} {...press}>
+      <svg viewBox="0 0 24 24" aria-hidden>
+        {strip ? (
+          <>
+            <rect x="3" y="9" width="18" height="6" rx="2" />
+            <path d="M7 12h.01M12 12h.01M17 12h.01" />
+          </>
+        ) : (
+          <>
+            <path d="M12 3v5" />
+            <path d="M5 15a7 7 0 0 1 14 0z" />
+            <path d="M10 18h4" />
+          </>
+        )}
+      </svg>
+      <span>
+        {d.room && <small>{d.room}</small>}
+        <b>{d.name}</b>
+        <em>{d.on ? (d.dimmable && d.level !== null ? `An · ${d.level} %` : "An") : "Aus"}</em>
+      </span>
+    </button>
   );
 }
 
@@ -594,34 +690,40 @@ export function Kitchen() {
 
       <div className="k-info">
         <section className="k-side">
-          <div className="k-clock">
-            {date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}
-            <small>{date.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</small>
-          </div>
           <Trams data={departures} now={now} />
+          <Heating climate={climate} />
         </section>
         <section className="k-side">
-          <Heating climate={climate} />
+          {home && <Lights home={home} />}
           {home && <Music home={home} />}
+          {home && <LeaveButton home={home} />}
+          {!home && (
+            <div className="k-clock">
+              {clock(now)}
+              <small>{date.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })}</small>
+            </div>
+          )}
         </section>
       </div>
 
-      <nav className="k-tabs">
-        <button className={page === "cook" ? "on" : ""} onClick={() => setPage("cook")}>
-          Kochen
-          {page === "info" &&
-            running.map((x) => (
-              <span key={x.i} className={`k-tab-timer${x.left <= 0 ? " ring" : ""}`}>
-                ⏱ {x.t.endsAt === null ? "⏸ " : ""}
-                {fmt(x.left)}
-              </span>
-            ))}
-        </button>
-        <button className={page === "info" ? "on" : ""} onClick={() => setPage("info")}>
-          Bahn & Heizung
-          {page === "cook" && <span className="k-tab-clock">{date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}</span>}
-        </button>
-      </nav>
+      <footer className="k-foot">
+        <span className="k-foot-info">
+          {clock(now)}
+          {running.map((x) => (
+            <span key={x.i} className={`k-tab-timer${x.left <= 0 ? " ring" : ""}`}>
+              {x.t.label || `Timer ${x.i + 1}`} {x.left <= 0 ? "fertig!" : `${x.t.endsAt === null ? "⏸ " : ""}${fmt(x.left)}`}
+            </span>
+          ))}
+        </span>
+        <nav className="k-tabs">
+          <button className={page === "cook" ? "on" : ""} onClick={() => setPage("cook")}>
+            Kochen
+          </button>
+          <button className={page === "info" ? "on" : ""} onClick={() => setPage("info")}>
+            Zuhause
+          </button>
+        </nav>
+      </footer>
     </div>
   );
 }
