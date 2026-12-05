@@ -237,6 +237,31 @@ export const SMART_HOME = {
   keepOnWhenLeaving: [] as string[],
 };
 
+/**
+ * Grundriss für die Zuhause-Seite (Entwurf „Wohnraum“). Koordinaten im
+ * Grundriss-Raster (siehe wohnraum.tsx, Floorplanner-Vorlage).
+ * zones: Heizzonen mit tado-Raumname; lamps: Lampen nach Namensteil
+ * (klein geschrieben, wie in Google Home); radiators: Heizkörper je tado-Raum.
+ */
+export const FLOOR_PLAN = {
+  zones: [
+    { room: "Büro", label: "Büro", x: 950, y: 330, extra: "Wände geplant" },
+    { room: "Wohnzimmer", label: "Wohnzimmer", x: 1250, y: 490 },
+    { room: "Küche", label: "Küche & Essen", x: 1245, y: 682 },
+    { room: "Schlafzimmer", label: "Schlafzimmer", x: 660, y: 640 },
+  ],
+  lamps: [
+    { match: "decke", x: 1214, y: 300, icon: "pendant" as const },
+    { match: "led", x: 1365, y: 260, icon: "strip" as const },
+  ],
+  radiators: [
+    { room: "Büro", x: 812, y: 194, w: 110, h: 16 },
+    { room: "Wohnzimmer", x: 1320, y: 194, w: 110, h: 16 },
+    { room: "Küche", x: 1470, y: 808, w: 110, h: 16 },
+    { room: "Schlafzimmer", x: 640, y: 808, w: 120, h: 16 },
+  ],
+};
+
 /** EFA-Endpunkt des VRR (inoffiziell, öffentlich genutzt) */
 export const EFA_BASE_URL = "https://efa.vrr.de/vrr";
 

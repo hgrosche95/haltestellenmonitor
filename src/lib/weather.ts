@@ -9,7 +9,7 @@ export async function fetchWeather(): Promise<WeatherResponse> {
     latitude: String(WEATHER_LOCATION.latitude),
     longitude: String(WEATHER_LOCATION.longitude),
     current: "temperature_2m,weather_code,is_day",
-    hourly: "precipitation_probability,precipitation",
+    hourly: "precipitation_probability,precipitation,temperature_2m",
     daily: "temperature_2m_min,temperature_2m_max,precipitation_probability_max",
     timezone: TIMEZONE,
     forecast_days: "2",
@@ -25,6 +25,7 @@ export async function fetchWeather(): Promise<WeatherResponse> {
   const times: number[] = j.hourly?.time ?? [];
   const probs: number[] = j.hourly?.precipitation_probability ?? [];
   const precs: number[] = j.hourly?.precipitation ?? [];
+  const temps: number[] = j.hourly?.temperature_2m ?? [];
   const nowSec = Date.now() / 1000;
   // aktuelle Stunde mitnehmen
   const startIdx = Math.max(0, times.findIndex((t) => t + 3600 > nowSec));
@@ -33,6 +34,7 @@ export async function fetchWeather(): Promise<WeatherResponse> {
     time: new Date(t * 1000).toISOString(),
     rainProbability: probs[startIdx + i] ?? 0,
     precipitation: precs[startIdx + i] ?? 0,
+    temperature: temps[startIdx + i],
   }));
 
   return {

@@ -66,12 +66,8 @@ function installMock() {
     status: "ready",
     error: null,
     devices: [
-      { id: "1", name: "Stehlampe", room: "Wohnzimmer", kind: "light", on: true, level: 60, dimmable: true },
-      { id: "2", name: "Lichterkette", room: "Wohnzimmer", kind: "plug", on: false, level: null, dimmable: false },
-      { id: "3", name: "Deckenlicht", room: "Küche", kind: "light", on: false, level: 100, dimmable: true },
-      { id: "4", name: "Schreibtisch", room: "Büro", kind: "light", on: true, level: 35, dimmable: true },
-      { id: "5", name: "Kaffeemaschine", room: "Küche", kind: "plug", on: false, level: null, dimmable: false },
-      { id: "6", name: "Nachttisch", room: "Schlafzimmer", kind: "light", on: false, level: 20, dimmable: true },
+      { id: "1", name: "Deckenlampe", room: "Wohnzimmer", kind: "light", on: true, level: 60, dimmable: true },
+      { id: "2", name: "LED-Leiste", room: "Wohnzimmer", kind: "light", on: false, level: 80, dimmable: true },
       { id: "7", name: "Sonos Wohnzimmer", room: "Wohnzimmer", kind: "speaker", on: true, level: null, dimmable: false, playing: true, volume: 25, media: true },
       { id: "8", name: "Sonos Küche", room: "Küche", kind: "speaker", on: false, level: null, dimmable: false, playing: false, volume: 15, media: true },
     ],
@@ -128,7 +124,7 @@ function pick(devices: SmartDevice[]): SmartDevice[] {
 
 /* ---------- Bausteine für die Zuhause-Seite ---------- */
 
-function statusNote(home: SmartHome) {
+export function statusNote(home: SmartHome) {
   const { state, bridge } = home;
   if (state.status === "no_permission")
     return (
@@ -366,7 +362,7 @@ function DeviceTile({ d, onToggle, onLong }: { d: SmartDevice; onToggle: () => v
   );
 }
 
-function LightSheet({
+export function LightSheet({
   d,
   onLevel,
   onOff,
@@ -442,4 +438,30 @@ function PlugIcon() {
       />
     </svg>
   );
+}
+
+/** Tippen = onTap, lange drücken (550 ms) = onLong. Props auf einen <button> spreaden. */
+export function useLongPress(onTap: () => void, onLong: () => void) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longFired = useRef(false);
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  return {
+    onPointerDown: () => {
+      longFired.current = false;
+      timer.current = setTimeout(() => {
+        longFired.current = true;
+        onLong();
+      }, 550);
+    },
+    onPointerUp: cancel,
+    onPointerLeave: cancel,
+    onPointerCancel: cancel,
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    onClick: () => {
+      if (!longFired.current) onTap();
+    },
+  };
 }

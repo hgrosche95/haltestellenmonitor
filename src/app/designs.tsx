@@ -5,6 +5,7 @@
  * Alle nutzen dasselbe ViewModel aus Board.tsx – nur Layout und Stil unterscheiden sich.
  */
 
+import { WohnraumView } from "./wohnraum";
 import { useEffect, useRef, useState } from "react";
 import { HERO } from "@/config";
 import { LeaveButton, LightsCard, MusicCard, useSmartHome, type SmartHome } from "./smarthome";
@@ -12,7 +13,7 @@ import type { CalendarEvent, ClimateResponse, ClimateRoom, Departure, StopBoard,
 
 const TZ = "Europe/Berlin";
 
-export type DesignId = "a" | "b" | "c";
+export type DesignId = "a" | "b" | "c" | "w";
 
 export interface ViewModel {
   now: number;
@@ -33,7 +34,7 @@ export interface ViewModel {
 
 /* ---------------- gemeinsame Aufbereitung ---------------- */
 
-interface Dep {
+export interface Dep {
   key: string;
   line: string;
   mode: string;
@@ -48,7 +49,7 @@ interface Dep {
   realtime: boolean;
 }
 
-function prepare(stop: StopBoard, now: number): Dep[] {
+export function prepare(stop: StopBoard, now: number): Dep[] {
   const walk = stop.walkMinutes ?? 0;
   return stop.departures
     .filter((d) => d.cancelled || Date.parse(d.estimated ?? d.planned) - walk * 60_000 >= now)
@@ -82,23 +83,23 @@ function leaveLabel(d: Dep): string {
   return `Los in ${d.leaveMins} min`;
 }
 
-function fmtTime(t: number) {
+export function fmtTime(t: number) {
   return new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
 }
-function fmtHour(iso: string) {
+export function fmtHour(iso: string) {
   return new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", timeZone: TZ }).replace(/\D+$/, "");
 }
 function dayKey(t: number) {
   return new Date(t).toLocaleDateString("en-CA", { timeZone: TZ });
 }
-function weekday(t: number) {
+export function weekday(t: number) {
   return new Date(t).toLocaleDateString("de-DE", { weekday: "long", timeZone: TZ });
 }
-function dateLong(t: number) {
+export function dateLong(t: number) {
   return new Date(t).toLocaleDateString("de-DE", { day: "numeric", month: "long", timeZone: TZ });
 }
 
-function groupEvents(events: CalendarEvent[], now: number) {
+export function groupEvents(events: CalendarEvent[], now: number) {
   const today = dayKey(now);
   const groups: { label: string; items: (CalendarEvent & { past: boolean })[] }[] = [];
   for (const e of events) {
@@ -112,7 +113,7 @@ function groupEvents(events: CalendarEvent[], now: number) {
   return groups;
 }
 
-function rainSummary(w: WeatherResponse, threshold: number) {
+export function rainSummary(w: WeatherResponse, threshold: number) {
   const next3 = w.hourly.slice(0, 3).reduce((m, h) => Math.max(m, h.rainProbability), 0);
   const peak = w.hourly.reduce((b, h) => (h.rainProbability > b.rainProbability ? h : b), w.hourly[0]);
   let text = "Trocken in den nächsten Stunden";
@@ -121,7 +122,7 @@ function rainSummary(w: WeatherResponse, threshold: number) {
   return { next3, peak, text, wet: next3 >= threshold };
 }
 
-function weatherWord(code: number): string {
+export function weatherWord(code: number): string {
   if (code === 0) return "Klar";
   if (code <= 2) return "Leicht bewölkt";
   if (code === 3) return "Bedeckt";
@@ -169,6 +170,7 @@ function MoreButton({ vm, className }: { vm: ViewModel; className: string }) {
 export function DesignView({ design, vm }: { design: DesignId; vm: ViewModel }) {
   if (design === "a") return <DesignA vm={vm} />;
   if (design === "b") return <DesignB vm={vm} />;
+  if (design === "w") return <WohnraumView vm={vm} />;
   return <DesignC vm={vm} />;
 }
 
@@ -618,7 +620,7 @@ function ClimateCard({ vm }: { vm: ViewModel }) {
  * „Alle aus“ (zweimal tippen zum Bestätigen) und „Zeitplan“, sobald ein Raum
  * manuell gesteuert ist.
  */
-function ClimateAllButtons({ rooms, onDone }: { rooms: ClimateRoom[]; onDone: () => void }) {
+export function ClimateAllButtons({ rooms, onDone }: { rooms: ClimateRoom[]; onDone: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -672,7 +674,7 @@ function ClimateAllButtons({ rooms, onDone }: { rooms: ClimateRoom[]; onDone: ()
 }
 
 /** Steuerfenster für einen Raum (tado X) */
-function RoomSheet({ room, onClose, onDone }: { room: ClimateRoom; onClose: () => void; onDone: () => void }) {
+export function RoomSheet({ room, onClose, onDone }: { room: ClimateRoom; onClose: () => void; onDone: () => void }) {
   const [target, setTarget] = useState<number>(room.target ?? 20);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

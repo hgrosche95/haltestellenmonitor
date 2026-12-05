@@ -78,6 +78,7 @@ export function mockWeather(): WeatherResponse {
       time: new Date(start.getTime() + i * 3_600_000).toISOString(),
       rainProbability: p,
       precipitation: p > 50 ? +(p / 60).toFixed(1) : 0,
+      temperature: +(4.6 + Math.sin(i / 3) * 2).toFixed(1),
     })),
   };
 }

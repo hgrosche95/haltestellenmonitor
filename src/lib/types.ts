@@ -39,7 +39,7 @@ export interface WeatherResponse {
   location: string;
   current: { temperature: number; weatherCode: number; isDay: boolean };
   today: { min: number; max: number; rainProbabilityMax: number };
-  hourly: { time: string; rainProbability: number; precipitation: number }[];
+  hourly: { time: string; rainProbability: number; precipitation: number; temperature?: number }[];
   error?: string;
 }
 

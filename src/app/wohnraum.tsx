@@ -1,0 +1,616 @@
+"use client";
+
+/**
+ * Entwurf „Wohnraum“ (Standard): zwei Seiten zum Wischen.
+ * „Unterwegs“ = Abfahrten, Wetter, Termine; „Zuhause“ = Grundriss der Wohnung
+ * mit Heizzonen, Heizkörpern und Lampen, dazu Musik und Heizung.
+ */
+
+import { useEffect, useRef, useState } from "react";
+import { FLOOR_PLAN, HERO } from "@/config";
+import type { ClimateRoom, StopBoard } from "@/lib/types";
+import {
+  ClimateAllButtons,
+  dateLong,
+  fmtHour,
+  fmtTime,
+  groupEvents,
+  prepare,
+  rainSummary,
+  RoomSheet,
+  weatherWord,
+  weekday,
+  type Dep,
+  type ViewModel,
+} from "./designs";
+import { LeaveButton, LightSheet, statusNote, useLongPress, useSmartHome, type SmartDevice, type SmartHome } from "./smarthome";
+
+/* ---------------- Seitenwechsel ---------------- */
+
+export function WohnraumView({ vm }: { vm: ViewModel }) {
+  const home = useSmartHome();
+  const hasHome = Boolean(home || vm.climate);
+  const [page, setPage] = useState(0);
+  const [touched, setTouched] = useState(0);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+
+  // nach 2 Minuten ohne Bedienung zurück zu den Abfahrten
+  useEffect(() => {
+    if (page === 0) return;
+    const id = setTimeout(() => setPage(0), 120_000);
+    return () => clearTimeout(id);
+  }, [page, touched]);
+  useEffect(() => {
+    if (!hasHome) setPage(0);
+  }, [hasHome]);
+
+  const slide = (p: number): React.CSSProperties => ({
+    transform: `translateX(${(p - page) * 100}%)`,
+    transition: "transform 0.35s ease, background-color 0.6s, color 0.6s",
+  });
+  const nav = hasHome ? (
+    <nav className="w-nav">
+      <button type="button" className={page === 0 ? "on" : ""} onClick={() => setPage(0)}>
+        Unterwegs
+      </button>
+      <button type="button" className={page === 1 ? "on" : ""} onClick={() => setPage(1)}>
+        Zuhause
+      </button>
+    </nav>
+  ) : null;
+
+  return (
+    <div
+      className="w-pager"
+      onPointerDown={(e) => {
+        start.current = { x: e.clientX, y: e.clientY };
+        swiped.current = false;
+        setTouched(Date.now());
+      }}
+      onPointerUp={(e) => {
+        const s0 = start.current;
+        start.current = null;
+        if (!s0 || !hasHome) return;
+        const dx = e.clientX - s0.x;
+        const dy = e.clientY - s0.y;
+        if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          swiped.current = true;
+          setPage(dx < 0 ? 1 : 0);
+        }
+      }}
+      onClickCapture={(e) => {
+        if (swiped.current) {
+          e.stopPropagation();
+          e.preventDefault();
+          swiped.current = false;
+        }
+      }}
+    >
+      <TravelPage vm={vm} nav={nav} style={slide(0)} />
+      {hasHome && <HomePage vm={vm} home={home} nav={nav} style={slide(1)} />}
+    </div>
+  );
+}
+
+/* ---------------- Unterwegs ---------------- */
+
+function LeaveNumber({ d, small }: { d: Dep; small?: boolean }) {
+  if (d.state === "cancelled") return <b className="w-late">fällt aus</b>;
+  if (d.state === "go") return <b className="w-go">Jetzt los</b>;
+  if (d.leaveMins >= 60)
+    return (
+      <>
+        <small>los um</small>
+        <b>{fmtTime(Date.now() + d.leaveMins * 60_000)}</b>
+      </>
+    );
+  return (
+    <>
+      <small>{small ? "danach" : "los in"}</small>
+      <b className={d.state === "soon" ? "w-soon" : undefined}>{d.leaveMins}</b>
+      <small>min</small>
+    </>
+  );
+}
+
+function DepMeta({ st, d }: { st: StopBoard; d: Dep }) {
+  return (
+    <>
+      {st.label}
+      {!d.cancelled && <> · ab {d.depClock}</>}
+      {d.delay ? <b className="w-late"> +{d.delay}</b> : !d.realtime && !d.cancelled ? " (Plan)" : null}
+    </>
+  );
+}
+
+function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; style?: React.CSSProperties }) {
+  const w = vm.weather && !vm.weather.error && vm.weather.hourly ? vm.weather : null;
+  const rain = w ? rainSummary(w, vm.umbrellaThreshold) : null;
+  const groups = vm.events ? groupEvents(vm.events, vm.now) : [];
+  const upcoming = groups.flatMap((g) => g.items.filter((e) => !e.past).map((e) => ({ ...e, day: g.label })));
+  const nextEvents = upcoming.slice(0, 2);
+  const wide = vm.extendedView;
+
+  const heroCandidates = (vm.stops ?? [])
+    .filter((st) => st.label === HERO.stop)
+    .flatMap((st) => prepare(st, vm.now).filter((d) => !d.cancelled && HERO.lines.includes(d.line)).map((d) => ({ st, d })));
+  const hero = heroCandidates.sort((x, y) => x.d.leaveMins - y.d.leaveMins)[0];
+  // Stunden für die Vorschau: jetzt, +2, +4, +7 h
+  const hours = w ? [0, 2, 4, 7].map((i) => w.hourly[i]).filter(Boolean) : [];
+
+  return (
+    <main className={`dW${wide ? " wide" : ""}`} data-theme={vm.theme} style={style}>
+      <section className="w-main">
+        {!wide && hero && (
+          <div className={`w-hero ${hero.d.state}`}>
+            <div className="w-hero-top">
+              <span className="w-badge light">{hero.d.line}</span>
+              <span className="w-hero-dest">{hero.d.destination}</span>
+              <span className="w-hero-meta">
+                ab {hero.st.label} · {hero.d.depClock}
+                {hero.d.delay ? ` · +${hero.d.delay}` : hero.d.realtime ? " · pünktlich" : " · laut Plan"}
+              </span>
+            </div>
+            <div className="w-hero-big">
+              <span>{hero.d.state === "go" ? "Jetzt los" : <>Los in {hero.d.leaveMins} min</>}</span>
+              <span className="w-hero-walk">{hero.st.walkMinutes ?? 0} min zu Fuß</span>
+            </div>
+          </div>
+        )}
+
+        {!wide && (
+          <div className="w-rows">
+            {vm.stops?.map((st) => {
+              const deps = prepare(st, vm.now).filter((d) => !(hero && hero.st === st && hero.d.key === d.key));
+              const [d, next] = deps;
+              return (
+                <article className="w-row" key={`${st.label}|${st.subtitle}`}>
+                  {d ? (
+                    <>
+                      <span className="w-badge">{d.line}</span>
+                      <span className="w-row-text">
+                        <b className={d.cancelled ? "w-strike" : undefined}>{d.destination}</b>
+                        <span>
+                          <DepMeta st={st} d={d} />
+                        </span>
+                      </span>
+                      <span className="w-leave">
+                        <LeaveNumber d={d} />
+                      </span>
+                      {next && !next.cancelled && (
+                        <span className="w-leave w-next">
+                          <LeaveNumber d={next} small />
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="w-row-text">
+                      <span>{st.label}</span>
+                      <b className="w-empty">{st.error ? "Keine Daten" : "Keine weitere erreichbare Verbindung"}</b>
+                    </span>
+                  )}
+                </article>
+              );
+            })}
+            {!vm.stops && <div className="w-empty">Lade Abfahrten …</div>}
+          </div>
+        )}
+
+        {wide && (
+          <div className="w-grid">
+            {vm.stops?.map((st) => (
+              <div className="w-card" key={`${st.label}|${st.subtitle}`}>
+                <div className="w-card-head">
+                  <b>{st.label}</b>
+                  <span>{st.subtitle}</span>
+                </div>
+                {prepare(st, vm.now).map((d) => (
+                  <div className="w-grid-row" key={d.key}>
+                    <span className="w-badge">{d.line}</span>
+                    <span className="w-row-text">
+                      <b className={d.cancelled ? "w-strike" : undefined}>{d.destination}</b>
+                      <span>
+                        {d.cancelled ? "fällt aus" : `ab ${d.depClock}`}
+                        {d.delay ? <b className="w-late"> +{d.delay}</b> : null}
+                      </span>
+                    </span>
+                    <span className="w-leave">
+                      <LeaveNumber d={d} />
+                    </span>
+                  </div>
+                ))}
+                {!st.error && prepare(st, vm.now).length === 0 && <div className="w-empty">Keine erreichbare Verbindung</div>}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {!wide && (
+        <aside className="w-side">
+          <section className="w-card w-clock">
+            <div className="w-clock-top">
+              <span className="w-time">{fmtTime(vm.now)}</span>
+              <span className="w-date">
+                {weekday(vm.now)}
+                <br />
+                {dateLong(vm.now)}
+              </span>
+            </div>
+            {w && rain && (
+              <>
+                <div className="w-weather">
+                  <b>{Math.round(w.current.temperature)}°</b>
+                  <span>
+                    <b>{weatherWord(w.current.weatherCode)}</b>
+                    <span>
+                      {Math.round(w.today.min)}° bis {Math.round(w.today.max)}°
+                    </span>
+                  </span>
+                </div>
+                <div className="w-hours">
+                  {hours.map((h, i) => {
+                    const wet = h.rainProbability >= vm.umbrellaThreshold;
+                    return (
+                      <span className={`w-hour${i === 0 ? " now" : ""}${wet ? " wet" : ""}`} key={h.time}>
+                        <small>{i === 0 ? "Jetzt" : `${fmtHour(h.time)} Uhr`}</small>
+                        <CloudIcon rain={wet} />
+                        <b>{h.temperature !== undefined ? `${Math.round(h.temperature)}°` : `${h.rainProbability} %`}</b>
+                        <small className="w-hour-note">{wet ? "Regen" : " "}</small>
+                      </span>
+                    );
+                  })}
+                </div>
+                <div className={`w-hint${rain.wet || rain.peak.rainProbability >= vm.umbrellaThreshold ? " wet" : ""}`}>{rain.text}</div>
+              </>
+            )}
+          </section>
+          <section className="w-card w-cal">
+            <span className="w-label">Heute &amp; morgen</span>
+            {vm.calendarConfigured && nextEvents.length === 0 && <span className="w-empty">Keine Termine</span>}
+            {nextEvents.map((e, i) => (
+              <span className="w-ev" key={i}>
+                <b className={e.day === "Heute" ? undefined : "w-muted"}>
+                  {e.allDay ? e.day : e.day === "Heute" ? fmtTime(Date.parse(e.start)) : `Morgen ${fmtTime(Date.parse(e.start))}`}
+                </b>
+                <span>{e.title}</span>
+              </span>
+            ))}
+            {upcoming.length > nextEvents.length && <span className="w-more-ev">+ {upcoming.length - nextEvents.length} weitere</span>}
+          </section>
+        </aside>
+      )}
+
+      <footer className="w-foot">
+        {vm.hiddenLabels.length > 0 ? (
+          <button type="button" className="w-btn" onClick={vm.toggleExtended}>
+            {wide ? (
+              <>
+                <b>{fmtTime(vm.now)}</b> Weniger anzeigen
+              </>
+            ) : (
+              "Alle Haltestellen"
+            )}
+          </button>
+        ) : (
+          <span />
+        )}
+        {vm.notices.length > 0 && <span className="w-notice">{vm.notices[0]}</span>}
+        {nav}
+      </footer>
+      <div className="x-status">{vm.status}</div>
+    </main>
+  );
+}
+
+function CloudIcon({ rain }: { rain: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M7 17h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.3 1.5A3.3 3.3 0 0 0 7 17z" />
+      {rain && <path d="M9 20l-1 2M13 20l-1 2M17 20l-1 2" />}
+    </svg>
+  );
+}
+
+/* ---------------- Zuhause ---------------- */
+
+function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | null; nav: React.ReactNode; style?: React.CSSProperties }) {
+  const [openRoom, setOpenRoom] = useState<ClimateRoom | null>(null);
+  const [openLamp, setOpenLamp] = useState<SmartDevice | null>(null);
+  const rooms = vm.climate?.rooms ?? [];
+  const lights = home?.state.devices.filter((d) => d.kind !== "speaker") ?? [];
+  const onCount = lights.filter((d) => d.on).length;
+  const heating = rooms.filter((r) => r.heatingPower > 0).map((r) => r.name);
+  const paused = rooms.filter((r) => r.note);
+
+  return (
+    <main className="dW w-home" data-theme={vm.theme} style={style}>
+      <section className="w-card w-plan-card">
+        <div className="w-plan-head">
+          <span>
+            <h1>Die Wohnung</h1>
+            <small>Licht antippen = an/aus · halten = dimmen · Zone antippen = Heizung</small>
+          </span>
+          {home && <LeaveButton home={home} />}
+        </div>
+        {home && statusNote(home)}
+        <div className="w-plan-wrap">
+          <FloorPlan
+            rooms={rooms}
+            lights={lights}
+            onRoom={(r) => r.id !== undefined && setOpenRoom(r)}
+            onToggle={(d) => home?.bridge.setOn(d.id, !d.on)}
+            onLong={(d) => d.dimmable && setOpenLamp(d)}
+          />
+        </div>
+      </section>
+
+      <aside className="w-side">
+        {home && <MusicCard home={home} />}
+        {vm.climate && (
+          <section className="w-card w-heat">
+            <div className="w-heat-head">
+              <b>Heizung</b>
+              <span>{vm.climate.presence === "AWAY" ? "Abwesend" : vm.climate.presence ? "Zuhause" : ""}</span>
+            </div>
+            <p>
+              {heating.length ? `${listDe(heating)} ${heating.length > 1 ? "heizen" : "heizt"}.` : "Gerade heizt nichts."}
+              {paused.map((r) => ` ${r.name}: ${r.note}.`).join("")}
+            </p>
+            <div className="w-heat-actions">
+              <ClimateAllButtons rooms={rooms} onDone={() => vm.reloadClimate?.()} />
+            </div>
+          </section>
+        )}
+        {!home && (
+          <section className="w-card">
+            <span className="w-empty">Licht und Musik gibt es in der Tablet-App.</span>
+          </section>
+        )}
+      </aside>
+
+      <footer className="w-foot">
+        <span className="w-foot-info">
+          {fmtTime(vm.now)}
+          {home ? ` · ${onCount ? `${onCount} ${onCount > 1 ? "Lampen" : "Lampe"} an` : "Licht aus"}` : ""}
+          {vm.weather && !vm.weather.error ? ` · ${Math.round(vm.weather.current.temperature)}° draußen` : ""}
+        </span>
+        {nav}
+      </footer>
+
+      {openRoom && (
+        <RoomSheet
+          room={openRoom}
+          onClose={() => setOpenRoom(null)}
+          onDone={() => {
+            setOpenRoom(null);
+            vm.reloadClimate?.();
+          }}
+        />
+      )}
+      {openLamp && home && (
+        <LightSheet
+          d={home.state.devices.find((x) => x.id === openLamp.id) ?? openLamp}
+          onLevel={(p) => home.bridge.setLevel(openLamp.id, p)}
+          onOff={() => home.bridge.setOn(openLamp.id, false)}
+          onClose={() => setOpenLamp(null)}
+        />
+      )}
+    </main>
+  );
+}
+
+function listDe(xs: string[]) {
+  return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} und ${xs[xs.length - 1]}`;
+}
+
+function MusicCard({ home }: { home: SmartHome }) {
+  const { state, bridge } = home;
+  const speakers = state.devices.filter((d) => d.kind === "speaker");
+  if (state.status !== "ready" || speakers.length === 0) return null;
+  const [main, ...rest] = [...speakers].sort((a, b) => Number(Boolean(b.playing)) - Number(Boolean(a.playing)));
+  const vol = main.volume ?? null;
+  const step = (d: number) => vol !== null && bridge.setVolume?.(main.id, Math.max(0, Math.min(100, vol + d)));
+
+  return (
+    <section className="w-card w-music">
+      <div className="w-music-top">
+        <span className="w-music-art" aria-hidden>
+          <span />
+          <i />
+        </span>
+        <span className="w-music-name">
+          <small>{main.playing ? "spielt" : main.playing === false ? "pausiert" : "bereit"}</small>
+          <b>{main.name}</b>
+        </span>
+      </div>
+      <div className="w-music-ctrl">
+        {vol !== null && (
+          <>
+            <button type="button" aria-label="Leiser" onClick={() => step(-5)}>
+              −
+            </button>
+            <span className="w-vol" aria-label={`Lautstärke ${vol}`}>
+              <span style={{ width: `${vol}%` }} />
+            </span>
+            <button type="button" aria-label="Lauter" onClick={() => step(5)}>
+              +
+            </button>
+          </>
+        )}
+        <button type="button" className="main" aria-label={main.playing ? "Pause" : "Abspielen"} onClick={() => bridge.setPlaying?.(main.id, !main.playing)}>
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path fill="currentColor" d={main.playing ? "M6 5h4v14H6zm8 0h4v14h-4z" : "M8 5v14l11-7z"} />
+          </svg>
+        </button>
+      </div>
+      {rest.map((s) => (
+        <div className="w-music-other" key={s.id}>
+          <span>
+            {s.name} · {s.playing ? "spielt" : "pausiert"}
+          </span>
+          <button type="button" onClick={() => bridge.setPlaying?.(s.id, !s.playing)}>
+            {s.playing ? "Pause" : "Abspielen"}
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/* ---------------- Grundriss ---------------- */
+
+// Raster der Floorplanner-Vorlage (Pixel des Screenshots)
+const VX = 490;
+const VY = 175;
+const VW = 1145;
+const VH = 665;
+const at = (x: number, y: number): React.CSSProperties => ({ left: `${((x - VX) / VW) * 100}%`, top: `${((y - VY) / VH) * 100}%` });
+
+function FloorPlan({
+  rooms,
+  lights,
+  onRoom,
+  onToggle,
+  onLong,
+}: {
+  rooms: ClimateRoom[];
+  lights: SmartDevice[];
+  onRoom: (r: ClimateRoom) => void;
+  onToggle: (d: SmartDevice) => void;
+  onLong: (d: SmartDevice) => void;
+}) {
+  const room = (name: string) => rooms.find((r) => r.name.toLowerCase() === name.toLowerCase());
+  const placed = FLOOR_PLAN.lamps.flatMap((l) => {
+    const d = lights.find((x) => x.name.toLowerCase().includes(l.match));
+    return d ? [{ ...l, d }] : [];
+  });
+  const unplaced = lights.filter((d) => !placed.some((p) => p.d.id === d.id));
+  const livingLit = placed.some((p) => p.d.on);
+
+  return (
+    <div className="w-plan" style={{ aspectRatio: `${VW} / ${VH}` }}>
+      <svg viewBox={`${VX} ${VY} ${VW} ${VH}`} aria-hidden>
+        <path className="w-floor" d="M795 188H1452V420H1548L1622 830H500V535H795Z" />
+        <rect className="w-zone-office" x="800" y="193" width="296" height="243" />
+        <path className={livingLit ? "w-zone-lit" : "w-zone"} d="M1104 193H1447V425H1545L1560 520H1104Z" />
+        <rect className="w-zone-bath" x="910" y="584" width="181" height="242" />
+        <rect className="w-zone-bed" x="504" y="626" width="397" height="200" />
+        <g className="w-furniture">
+          <rect x="806" y="204" width="54" height="116" rx="4" />
+          <rect x="1040" y="204" width="50" height="86" rx="4" />
+          <path d="M1108 216h56v130h76v68h-132z" />
+          <ellipse cx="1214" cy="290" rx="24" ry="46" />
+          <rect x="1104" y="600" width="214" height="66" rx="8" />
+          <rect x="1202" y="772" width="186" height="52" rx="6" />
+          <path d="M1546 596L1577 769L1498 784L1467 611z" />
+          <rect x="512" y="634" width="108" height="156" rx="8" />
+        </g>
+        <rect className="w-tv" x="1376" y="262" width="34" height="136" rx="4" />
+        {FLOOR_PLAN.radiators.map((r) => {
+          const hot = (room(r.room)?.heatingPower ?? 0) > 0;
+          const ribs = [];
+          for (let i = 10; i < r.w - 4; i += 12) ribs.push(<path key={i} d={`M${r.x + i} ${r.y + 2}v${r.h - 4}`} />);
+          const down = r.y < 500;
+          const wy = down ? r.y + r.h + 8 : r.y - 8;
+          return (
+            <g key={r.room} className={`w-rad${hot ? " hot" : ""}`}>
+              <rect x={r.x} y={r.y} width={r.w} height={r.h} rx="4" />
+              <g className="w-rad-ribs">{ribs}</g>
+              {hot &&
+                [1, 2, 3].map((k) => (
+                  <path key={k} className="w-wave" d={`M${Math.round(r.x + (r.w * k) / 4)} ${wy} c-8 ${down ? 10 : -10} 8 ${down ? 18 : -18} 0 ${down ? 30 : -30}`} />
+                ))}
+            </g>
+          );
+        })}
+        <path className="w-planned" d="M1100 196V428M803 440H1088" />
+        <rect className="w-pillar" x="1086" y="426" width="28" height="28" />
+        <rect className="w-pillar" x="1358" y="416" width="190" height="26" />
+        <g className="w-walls">
+          <path d="M795 188H1452V420H1548L1622 830H500V535H795Z" />
+          <path d="M500 622H770M850 622H905V830M905 580V622M905 580H970M1045 580H1095V830" />
+        </g>
+        <path className="w-door" d="M500 548V610" />
+      </svg>
+
+      {FLOOR_PLAN.zones.map((z) => {
+        const r = room(z.room);
+        const note = r
+          ? r.note ?? (r.target === undefined ? "aus" : r.heatingPower > 0 ? `heizt auf ${r.target}°` : `Soll ${r.target}°`)
+          : undefined;
+        return (
+          <button
+            type="button"
+            key={z.room}
+            className={`w-zone-label${r && r.heatingPower > 0 ? " hot" : ""}${r?.note || r?.target === undefined ? " idle" : ""}`}
+            style={at(z.x, z.y)}
+            onClick={() => r && onRoom(r)}
+            disabled={!r}
+          >
+            <span>{z.label}</span>
+            {r && <b>{Number.isFinite(r.temperature) ? `${r.temperature.toFixed(1).replace(".", ",")}°` : "–"}</b>}
+            {note && <em>{note}</em>}
+            {"extra" in z && z.extra && <small>{z.extra}</small>}
+          </button>
+        );
+      })}
+      <span className="w-place" style={at(926, 598)}>
+        Bad
+      </span>
+      <span className="w-place" style={at(520, 552)}>
+        Eingang
+      </span>
+
+      {placed.map(({ d, x, y, icon }) => (
+        <Lamp key={d.id} d={d} icon={icon} style={at(x, y)} onToggle={() => onToggle(d)} onLong={() => onLong(d)} />
+      ))}
+      {unplaced.length > 0 && (
+        <div className="w-unplaced">
+          {unplaced.map((d) => (
+            <Lamp key={d.id} d={d} icon="pendant" onToggle={() => onToggle(d)} onLong={() => onLong(d)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Lamp({
+  d,
+  icon,
+  style,
+  onToggle,
+  onLong,
+}: {
+  d: SmartDevice;
+  icon: "pendant" | "strip";
+  style?: React.CSSProperties;
+  onToggle: () => void;
+  onLong: () => void;
+}) {
+  const press = useLongPress(onToggle, onLong);
+  const label = d.on ? (d.dimmable && d.level !== null ? `${d.name} · ${d.level} %` : d.name) : d.name;
+  return (
+    <button type="button" className={`w-lamp${d.on ? " on" : ""}${style ? "" : " inline"}`} style={style} {...press}>
+      <span className="w-lamp-dot">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+          {icon === "strip" ? (
+            <>
+              <rect x="3" y="9" width="18" height="6" rx="2" />
+              <path d="M7 12h.01M12 12h.01M17 12h.01" />
+            </>
+          ) : (
+            <>
+              <path d="M12 3v5" />
+              <path d="M5 15a7 7 0 0 1 14 0z" />
+              <path d="M10 18h4" />
+            </>
+          )}
+        </svg>
+      </span>
+      <span className="w-lamp-name">{label}</span>
+    </button>
+  );
+}
