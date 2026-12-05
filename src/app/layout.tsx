@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";
+import "@fontsource-variable/manrope";
 import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource-variable/fraunces";
 import "@fontsource-variable/bricolage-grotesque/standard.css";

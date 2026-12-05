@@ -37,6 +37,13 @@ export async function fetchWeather(): Promise<WeatherResponse> {
     temperature: temps[startIdx + i],
   }));
 
+  // mit timezone beginnt die Stundenreihe um 0 Uhr Ortszeit: 6 bis 23 Uhr von heute
+  const day = times.slice(6, 24).map((t, i) => ({
+    time: new Date(t * 1000).toISOString(),
+    rainProbability: probs[6 + i] ?? 0,
+    precipitation: precs[6 + i] ?? 0,
+  }));
+
   return {
     updatedAt: new Date().toISOString(),
     location: WEATHER_LOCATION.name,
@@ -51,5 +58,6 @@ export async function fetchWeather(): Promise<WeatherResponse> {
       rainProbabilityMax: j.daily?.precipitation_probability_max?.[0] ?? 0,
     },
     hourly,
+    day,
   };
 }

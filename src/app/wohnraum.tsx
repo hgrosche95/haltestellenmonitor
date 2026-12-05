@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FLOOR_PLAN, HERO } from "@/config";
-import type { ClimateRoom, StopBoard } from "@/lib/types";
+import type { ClimateRoom, StopBoard, WeatherResponse } from "@/lib/types";
 import {
   ClimateAllButtons,
   dateLong,
@@ -136,8 +136,6 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
     .filter((st) => st.label === HERO.stop)
     .flatMap((st) => prepare(st, vm.now).filter((d) => !d.cancelled && HERO.lines.includes(d.line)).map((d) => ({ st, d })));
   const hero = heroCandidates.sort((x, y) => x.d.leaveMins - y.d.leaveMins)[0];
-  // Stunden für die Vorschau: jetzt, +2, +4, +7 h
-  const hours = w ? [0, 2, 4, 7].map((i) => w.hourly[i]).filter(Boolean) : [];
 
   return (
     <main className={`dW${wide ? " wide" : ""}`} data-theme={vm.theme} style={style}>
@@ -161,37 +159,42 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
 
         {!wide && (
           <div className="w-rows">
-            {vm.stops?.map((st) => {
+            {vm.stops?.flatMap((st) => {
               const deps = prepare(st, vm.now).filter((d) => !(hero && hero.st === st && hero.d.key === d.key));
-              const [d, next] = deps;
-              return (
-                <article className="w-row" key={`${st.label}|${st.subtitle}`}>
-                  {d ? (
-                    <>
-                      <span className="w-badge">{d.line}</span>
-                      <span className="w-row-text">
-                        <b className={d.cancelled ? "w-strike" : undefined}>{d.destination}</b>
-                        <span>
-                          <DepMeta st={st} d={d} />
-                        </span>
-                      </span>
-                      <span className="w-leave">
-                        <LeaveNumber d={d} />
-                      </span>
-                      {next && !next.cancelled && (
-                        <span className="w-leave w-next">
-                          <LeaveNumber d={next} small />
-                        </span>
-                      )}
-                    </>
-                  ) : (
+              const key = `${st.label}|${st.subtitle}`;
+              if (!deps[0])
+                return [
+                  <article className="w-row" key={key}>
                     <span className="w-row-text">
                       <span>{st.label}</span>
                       <b className="w-empty">{st.error ? "Keine Daten" : "Keine weitere erreichbare Verbindung"}</b>
                     </span>
-                  )}
-                </article>
-              );
+                  </article>,
+                ];
+              // die Haltestelle der gelben Kachel bekommt eine Zeile, die andere zwei
+              const count = hero && hero.st !== st && (vm.stops?.length ?? 0) <= 2 ? 2 : 1;
+              return deps.slice(0, count).map((d, i) => {
+                const next = i === count - 1 ? deps[i + 1] : undefined;
+                return (
+                  <article className="w-row" key={`${key}|${d.key}`}>
+                    <span className="w-badge">{d.line}</span>
+                    <span className="w-row-text">
+                      <b className={d.cancelled ? "w-strike" : undefined}>{d.destination}</b>
+                      <span>
+                        <DepMeta st={st} d={d} />
+                      </span>
+                    </span>
+                    <span className="w-leave">
+                      <LeaveNumber d={d} />
+                    </span>
+                    {next && !next.cancelled && (
+                      <span className="w-leave w-next">
+                        <LeaveNumber d={next} small />
+                      </span>
+                    )}
+                  </article>
+                );
+              });
             })}
             {!vm.stops && <div className="w-empty">Lade Abfahrten …</div>}
           </div>
@@ -249,20 +252,7 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
                     </span>
                   </span>
                 </div>
-                <div className="w-hours">
-                  {hours.map((h, i) => {
-                    const wet = h.rainProbability >= vm.umbrellaThreshold;
-                    return (
-                      <span className={`w-hour${i === 0 ? " now" : ""}${wet ? " wet" : ""}`} key={h.time}>
-                        <small>{i === 0 ? "Jetzt" : `${fmtHour(h.time)} Uhr`}</small>
-                        <CloudIcon rain={wet} />
-                        <b>{h.temperature !== undefined ? `${Math.round(h.temperature)}°` : `${h.rainProbability} %`}</b>
-                        <small className="w-hour-note">{wet ? "Regen" : " "}</small>
-                      </span>
-                    );
-                  })}
-                </div>
-                <div className={`w-hint${rain.wet || rain.peak.rainProbability >= vm.umbrellaThreshold ? " wet" : ""}`}>{rain.text}</div>
+                <RainDay w={w} now={vm.now} threshold={vm.umbrellaThreshold} fallback={rain.text} />
               </>
             )}
           </section>
@@ -304,12 +294,69 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
   );
 }
 
-function CloudIcon({ rain }: { rain: boolean }) {
+/** Regen heute von 6 bis 24 Uhr als Balkenstreifen mit Jetzt-Linie */
+function RainDay({ w, now, threshold, fallback }: { w: WeatherResponse; now: number; threshold: number; fallback: string }) {
+  const day = w.day ?? [];
+  if (day.length < 2) return <div className="w-hint">{fallback}</div>;
+  const t0 = Date.parse(day[0].time);
+  const span = Date.parse(day[day.length - 1].time) + 3_600_000 - t0;
+  const nowPct = ((now - t0) / span) * 100;
+  const showNow = nowPct > 0 && nowPct < 100;
+  const hourAt = (pct: number) => String(new Date(t0).getHours() + Math.round(((pct / 100) * span) / 3_600_000));
+
+  // Text: ab jetzt bis Mitternacht
+  const rest = day.filter((h) => Date.parse(h.time) + 3_600_000 > now);
+  const wetNow = rest[0] && rest[0].rainProbability >= threshold;
+  const firstWet = rest.find((h) => h.rainProbability >= threshold);
+  const firstDry = wetNow ? rest.find((h) => h.rainProbability < threshold) : undefined;
+  let text: string;
+  let wet = false;
+  if (rest.length === 0) text = fallback;
+  else if (wetNow) {
+    wet = true;
+    text = firstDry ? `Regen bis ca. ${fmtHour(firstDry.time)} Uhr – Schirm mitnehmen` : "Regen bis in die Nacht – Schirm mitnehmen";
+  } else if (firstWet) {
+    wet = true;
+    text = `Trocken bis ca. ${fmtHour(firstWet.time)} Uhr, dann Regen`;
+  } else text = "Heute bleibt es trocken";
+  const max = Math.max(...day.map((h) => h.rainProbability));
+
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M7 17h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.3 1.5A3.3 3.3 0 0 0 7 17z" />
-      {rain && <path d="M9 20l-1 2M13 20l-1 2M17 20l-1 2" />}
-    </svg>
+    <>
+      <span className="w-rain-label">Regen heute</span>
+      <div className="w-rain">
+        <div
+          className="w-rain-bars"
+          role="img"
+          aria-label={`Regen heute: ${text}, höchstens ${max} Prozent`}
+          style={{ gridTemplateColumns: `repeat(${day.length}, minmax(0, 1fr))` }}
+        >
+          {day.map((h) => {
+            const p = h.rainProbability;
+            const past = Date.parse(h.time) + 3_600_000 <= now;
+            return (
+              <span
+                key={h.time}
+                className={`${p >= threshold ? "wet" : p >= threshold / 2 ? "damp" : ""}${past ? " past" : ""}`}
+                style={{ height: `${Math.max(6, p)}%` }}
+              />
+            );
+          })}
+          {showNow && <i className="w-rain-now" style={{ left: `${nowPct}%` }} aria-hidden />}
+        </div>
+        <div className="w-rain-axis" aria-hidden>
+          {[0, 100 / 3, 200 / 3, 100].map((pct) =>
+            showNow && Math.abs(pct - nowPct) < 9 ? null : (
+              <span key={pct} style={{ left: `${pct}%` }}>
+                {hourAt(pct)}
+              </span>
+            ),
+          )}
+          {showNow && <b style={{ left: `${nowPct}%` }}>jetzt</b>}
+        </div>
+      </div>
+      <div className={`w-hint${wet ? " wet" : ""}`}>{text}</div>
+    </>
   );
 }
 
@@ -357,6 +404,7 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
               {heating.length ? `${listDe(heating)} ${heating.length > 1 ? "heizen" : "heizt"}.` : "Gerade heizt nichts."}
               {paused.map((r) => ` ${r.name}: ${r.note}.`).join("")}
             </p>
+            <span className="w-heat-hint">Raum im Grundriss antippen zum Einstellen.</span>
             <div className="w-heat-actions">
               <ClimateAllButtons rooms={rooms} onDone={() => vm.reloadClimate?.()} />
             </div>
@@ -433,6 +481,7 @@ function MusicCard({ home }: { home: SmartHome }) {
             </button>
             <span className="w-vol" aria-label={`Lautstärke ${vol}`}>
               <span style={{ width: `${vol}%` }} />
+              <em>{vol}</em>
             </span>
             <button type="button" aria-label="Lauter" onClick={() => step(5)}>
               +

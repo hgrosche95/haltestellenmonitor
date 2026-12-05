@@ -40,6 +40,8 @@ export interface WeatherResponse {
   current: { temperature: number; weatherCode: number; isDay: boolean };
   today: { min: number; max: number; rainProbabilityMax: number };
   hourly: { time: string; rainProbability: number; precipitation: number; temperature?: number }[];
+  /** heute 6 bis 24 Uhr, eine Stunde je Eintrag (für den Regenstreifen) */
+  day?: { time: string; rainProbability: number; precipitation: number }[];
   error?: string;
 }
 

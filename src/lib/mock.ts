@@ -80,6 +80,12 @@ export function mockWeather(): WeatherResponse {
       precipitation: p > 50 ? +(p / 60).toFixed(1) : 0,
       temperature: +(4.6 + Math.sin(i / 3) * 2).toFixed(1),
     })),
+    day: Array.from({ length: 18 }, (_, i) => {
+      const t = new Date();
+      t.setHours(6 + i, 0, 0, 0);
+      const p = [5, 5, 5, 10, 10, 15, 20, 30, 55, 70, 80, 75, 60, 40, 20, 10, 10, 5][i];
+      return { time: t.toISOString(), rainProbability: p, precipitation: p > 50 ? +(p / 60).toFixed(1) : 0 };
+    }),
   };
 }
 
