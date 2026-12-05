@@ -104,10 +104,29 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
   // tado: sparsam abfragen (Limit ~100/Tag ohne Abo) – alle 15 min
   const climate = usePoll<ClimateResponse>("/api/climate", 15 * 60_000, !asleep && Boolean(design));
 
-  // Seite alle 6 h neu laden (gegen Speicherlecks / für neue Deployments)
+  // Seite alle 6 h neu laden (gegen Speicherlecks)
   useEffect(() => {
     const id = setTimeout(() => location.reload(), 6 * 3_600_000);
     return () => clearTimeout(id);
+  }, []);
+
+  // neues Deployment? Dann nach wenigen Minuten neu laden, damit Updates von selbst aufs Tablet kommen
+  useEffect(() => {
+    let first: string | null = null;
+    const check = async () => {
+      try {
+        const res = await fetch("/api/version", { cache: "no-store" });
+        if (!res.ok) return;
+        const { version } = (await res.json()) as { version: string };
+        if (first === null) first = version;
+        else if (version !== first) location.reload();
+      } catch {
+        // offline: beim nächsten Mal erneut versuchen
+      }
+    };
+    check();
+    const id = setInterval(check, 5 * 60_000);
+    return () => clearInterval(id);
   }, []);
 
   const notices = deps.data?.stops.flatMap((s) => s.notices) ?? [];
