@@ -801,7 +801,7 @@
   flex-direction: column;
   align-items: center;
   gap: calc(var(--u) * 0.4);
-  transform: translate(-50%, calc(var(--u) * -2.3));
+  transform: translate(-50%, -50%);
   touch-action: none;
 }
 .w-lamp.inline {

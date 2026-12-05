@@ -458,11 +458,25 @@ export function LightSheet({
         )}
         <div className="b-sheet-actions">
           {d.on || !onOn ? (
-            <button type="button" onClick={onOff} disabled={!d.on}>
+            <button
+              type="button"
+              onClick={() => {
+                onOff();
+                onClose();
+              }}
+              disabled={!d.on}
+            >
               Aus
             </button>
           ) : (
-            <button type="button" className="primary" onClick={onOn}>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                onOn();
+                onClose();
+              }}
+            >
               An
             </button>
           )}

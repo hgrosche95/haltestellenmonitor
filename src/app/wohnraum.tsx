@@ -738,7 +738,7 @@ function Lamp({
   const press = useLongPress(onToggle, onLong);
   const label = d.on ? (d.dimmable && d.level !== null ? `${d.name} · ${d.level} %` : d.name) : d.name;
   return (
-    <button type="button" className={`w-lamp${d.on ? " on" : ""}${style ? "" : " inline"}`} style={style} {...press}>
+    <button type="button" className={`w-lamp${d.on ? " on" : ""}${style ? "" : " inline"}`} style={style} aria-label={label} {...press}>
       <span className="w-lamp-dot">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
           {icon === "strip" ? (
@@ -755,7 +755,8 @@ function Lamp({
           )}
         </svg>
       </span>
-      <span className="w-lamp-name">{label}</span>
+      {/* im Grundriss reicht der Kreis; nicht platzierte Lampen brauchen den Namen */}
+      {!style && <span className="w-lamp-name">{label}</span>}
     </button>
   );
 }
