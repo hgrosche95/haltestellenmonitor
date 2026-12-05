@@ -9,7 +9,7 @@ import { WohnraumView } from "./wohnraum";
 import { useEffect, useRef, useState } from "react";
 import { HERO } from "@/config";
 import { LeaveButton, LightsCard, MusicCard, usePendingAction, useSmartHome, type SmartHome } from "./smarthome";
-import type { CalendarEvent, ClimateResponse, ClimateRoom, Departure, StopBoard, WeatherResponse } from "@/lib/types";
+import type { CalendarEvent, ClimateResponse, ClimateRoom, Departure, DishwasherResponse, StopBoard, WeatherResponse } from "@/lib/types";
 
 const TZ = "Europe/Berlin";
 
@@ -30,6 +30,7 @@ export interface ViewModel {
   umbrellaThreshold: number;
   climate?: ClimateResponse | null;
   reloadClimate?: () => void;
+  dishwasher?: DishwasherResponse | null;
 }
 
 /* ---------------- gemeinsame Aufbereitung ---------------- */

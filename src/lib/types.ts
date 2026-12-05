@@ -85,3 +85,22 @@ export interface ClimateResponse {
   rooms: ClimateRoom[];
   error?: string;
 }
+
+export interface DishwasherResponse {
+  updatedAt: string;
+  /** Client-ID gesetzt und Login erfolgt */
+  configured: boolean;
+  /** Maschine im WLAN erreichbar (aus = nicht verbunden) */
+  connected?: boolean;
+  state: "off" | "ready" | "delayed" | "running" | "paused" | "action" | "finished" | "error" | "unknown";
+  /** Programm in Klartext, z. B. „Eco 50°“ */
+  program?: string;
+  remainingSec?: number;
+  progress?: number;
+  startInSec?: number;
+  /** fertig und seitdem Tür noch nicht geöffnet */
+  doneAt?: string;
+  /** z. B. „Salz nachfüllen“ (nur wenn Home Connect es liefert) */
+  hints: string[];
+  error?: string;
+}

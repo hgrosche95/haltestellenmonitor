@@ -1,0 +1,257 @@
+import { HOME_CONNECT, TIMEZONE } from "@/config";
+import { store } from "./store";
+import type { DishwasherResponse } from "./types";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+/**
+ * Spülmaschine über die offizielle Home-Connect-API (Siemens/Bosch/Neff).
+ * Client-ID und Secret kommen aus HOMECONNECT_CLIENT_ID / HOMECONNECT_CLIENT_SECRET,
+ * der Login läuft einmalig per Device-Flow über /setup/homeconnect,
+ * die Tokens liegen im Store (Upstash Redis).
+ */
+
+const BASE = "https://api.home-connect.com";
+const K = {
+  refresh: "hc:refresh",
+  access: "hc:access",
+  device: "hc:device",
+  haId: "hc:haId",
+  cache: "hc:dishwasher:v1",
+  done: "hc:doneAt",
+  budget: (day: string) => `hc:budget:${day}`,
+};
+
+export class HomeConnectNotConnected extends Error {}
+
+const clientId = () => process.env.HOMECONNECT_CLIENT_ID ?? "";
+const clientSecret = () => process.env.HOMECONNECT_CLIENT_SECRET ?? "";
+export const hasClient = () => Boolean(clientId() && clientSecret());
+
+function db() {
+  const s = store();
+  if (!s) throw new Error("Kein Speicher eingerichtet (Upstash Redis in Vercel verbinden)");
+  return s;
+}
+
+async function form(path: string, body: Record<string, string>) {
+  const res = await fetch(`${BASE}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  const j: any = await res.json().catch(() => ({}));
+  return { ok: res.ok, j };
+}
+
+/* ---------------- Login (Device Flow) ---------------- */
+
+export async function startDeviceLogin() {
+  if (!hasClient()) throw new Error("HOMECONNECT_CLIENT_ID und HOMECONNECT_CLIENT_SECRET fehlen in Vercel");
+  const { ok, j } = await form("/security/oauth/device_authorization", { client_id: clientId(), scope: "IdentifyAppliance Monitor" });
+  if (!ok) throw new Error(`Home Connect: ${j?.error_description ?? j?.error ?? "Login-Start fehlgeschlagen"}`);
+  await db().set(K.device, j.device_code, { ex: j.expires_in ?? 300 });
+  return {
+    userCode: j.user_code as string,
+    verificationUrl: (j.verification_uri_complete ?? j.verification_uri) as string,
+    expiresIn: j.expires_in as number,
+    interval: (j.interval as number) ?? 5,
+  };
+}
+
+export async function pollDeviceLogin(): Promise<"pending" | "done" | "expired"> {
+  const deviceCode = await db().get<string>(K.device);
+  if (!deviceCode) return "expired";
+  const { ok, j } = await form("/security/oauth/token", {
+    grant_type: "device_code",
+    device_code: deviceCode,
+    client_id: clientId(),
+    client_secret: clientSecret(),
+  });
+  if (!ok) {
+    if (j?.error === "authorization_pending" || j?.error === "slow_down") return "pending";
+    if (j?.error === "expired_token" || j?.error === "access_denied") return "expired";
+    throw new Error(`Home Connect: ${j?.error_description ?? j?.error ?? "Token-Fehler"}`);
+  }
+  await saveTokens(j);
+  await db().del(K.device, K.haId, K.cache);
+  return "done";
+}
+
+async function saveTokens(j: any) {
+  const s = db();
+  if (j.refresh_token) await s.set(K.refresh, j.refresh_token);
+  await s.set(K.access, j.access_token, { ex: Math.max(60, (j.expires_in ?? 3600) - 300) });
+}
+
+async function accessToken(): Promise<string> {
+  const s = db();
+  const cached = await s.get<string>(K.access);
+  if (cached) return cached;
+  const refresh = await s.get<string>(K.refresh);
+  if (!refresh) throw new HomeConnectNotConnected("Home Connect nicht verbunden");
+  const { ok, j } = await form("/security/oauth/token", {
+    grant_type: "refresh_token",
+    refresh_token: refresh,
+    client_secret: clientSecret(),
+  });
+  if (!ok) {
+    if (j?.error === "invalid_grant") {
+      await s.del(K.refresh, K.access);
+      throw new HomeConnectNotConnected("Home-Connect-Anmeldung abgelaufen – bitte neu verbinden");
+    }
+    throw new Error(`Home Connect refresh: ${j?.error ?? "Fehler"}`);
+  }
+  await saveTokens(j);
+  return j.access_token;
+}
+
+export async function isConnected() {
+  const s = store();
+  return Boolean(s && (await s.get(K.refresh)));
+}
+
+/* ---------------- Abfragen ---------------- */
+
+function today() {
+  return new Date().toLocaleDateString("en-CA", { timeZone: TIMEZONE });
+}
+
+class ApiError extends Error {
+  constructor(
+    public status: number,
+    public key: string,
+  ) {
+    super(`Home Connect HTTP ${status}${key ? ` (${key})` : ""}`);
+  }
+}
+
+async function api(path: string): Promise<any> {
+  const key = K.budget(today());
+  const n = await db().incr(key);
+  if (n === 1) await db().expire(key, 2 * 86_400);
+  if (n > HOME_CONNECT.dailyBudget) throw new Error(`Tageslimit für Home-Connect-Abfragen erreicht (${HOME_CONNECT.dailyBudget})`);
+  const token = await accessToken();
+  const res = await fetch(`${BASE}${path}`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.bsh.sdk.v1+json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (res.status === 401) await db().del(K.access);
+  const j: any = await res.json().catch(() => null);
+  if (!res.ok) throw new ApiError(res.status, j?.error?.key ?? "");
+  return j?.data ?? j;
+}
+
+const PROGRAMS: Record<string, string> = {
+  Eco50: "Eco 50°",
+  Auto1: "Auto 35–45°",
+  Auto2: "Auto 45–65°",
+  Auto3: "Auto 65–75°",
+  Quick45: "Schnell 45°",
+  Quick65: "Schnell 65°",
+  Intensiv70: "Intensiv 70°",
+  Intensiv45: "Intensiv 45°",
+  IntensivPower: "Intensiv Power",
+  Normal45: "Normal 45°",
+  Normal65: "Normal 65°",
+  Glas40: "Glas 40°",
+  GlassCare: "Glas",
+  NightWash: "Nacht",
+  PreRinse: "Vorspülen",
+  Kurz60: "Kurz 60°",
+  Super60: "Super 60°",
+  MachineCare: "Maschinenpflege",
+  AutoHalfLoad: "Auto halbe Beladung",
+  ExpressSparkle65: "Express 65°",
+  MagicDaily: "Täglich",
+  SteamFresh: "Dampf",
+  MaximumCleaning: "Maximale Reinigung",
+  MixedLoad: "Gemischt",
+};
+export const programName = (key?: string) => (key ? (PROGRAMS[key.split(".").pop()!] ?? key.split(".").pop()) : undefined);
+
+const STATES: Record<string, DishwasherResponse["state"]> = {
+  Inactive: "off",
+  Ready: "ready",
+  DelayedStart: "delayed",
+  Run: "running",
+  Pause: "paused",
+  ActionRequired: "action",
+  Finished: "finished",
+  Error: "error",
+  Aborting: "running",
+};
+
+const val = (items: any[] | undefined, key: string) => items?.find((x) => x.key === key)?.value;
+
+async function dishwasherId(): Promise<{ haId: string; connected: boolean } | null> {
+  const list = await api("/api/homeappliances");
+  const dw = (list?.homeappliances ?? []).find((a: any) => a.type === "Dishwasher");
+  if (!dw) return null;
+  await db().set(K.haId, dw.haId);
+  return { haId: dw.haId, connected: Boolean(dw.connected) };
+}
+
+async function fetchDishwasher(): Promise<DishwasherResponse> {
+  const s = db();
+  const now = new Date().toISOString();
+  const base: DishwasherResponse = { updatedAt: now, configured: true, state: "unknown", hints: [] };
+  const app = await dishwasherId();
+  if (!app) return { ...base, error: "Keine Spülmaschine im Home-Connect-Konto gefunden" };
+
+  let doneAt = (await s.get<string>(K.done)) ?? undefined;
+  if (!app.connected) return { ...base, connected: false, state: "off", doneAt };
+
+  const status = await api(`/api/homeappliances/${app.haId}/status`);
+  const items: any[] = status?.status ?? [];
+  const op = String(val(items, "BSH.Common.Status.OperationState") ?? "").split(".").pop() ?? "";
+  const door = String(val(items, "BSH.Common.Status.DoorState") ?? "").split(".").pop();
+  const state = STATES[op] ?? "unknown";
+  const out: DishwasherResponse = { ...base, connected: true, state };
+
+  if (state === "running" || state === "paused" || state === "delayed") {
+    try {
+      const prog = await api(`/api/homeappliances/${app.haId}/programs/active`);
+      out.program = programName(prog?.key);
+      const opts: any[] = prog?.options ?? [];
+      out.remainingSec = val(opts, "BSH.Common.Option.RemainingProgramTime");
+      out.progress = val(opts, "BSH.Common.Option.ProgramProgress");
+      out.startInSec = val(opts, "BSH.Common.Option.StartInRelative");
+    } catch (e) {
+      // 404 = gerade kein aktives Programm (z. B. kurz nach dem Ende)
+      if (!(e instanceof ApiError && e.status === 404)) throw e;
+    }
+  }
+
+  // „fertig – ausräumen“ merken, bis die Tür einmal offen war
+  if (state === "finished" && !doneAt) doneAt = now;
+  if (door === "Open" || state === "running" || state === "delayed") doneAt = undefined;
+  if (doneAt && Date.now() - Date.parse(doneAt) > 24 * 3_600_000) doneAt = undefined;
+  if (doneAt) await s.set(K.done, doneAt, { ex: 24 * 3600 });
+  else await s.del(K.done);
+  out.doneAt = doneAt;
+  return out;
+}
+
+/** Zustand mit Server-Cache (läuft: 2 min, sonst 10 min) */
+export async function getDishwasher(): Promise<DishwasherResponse> {
+  const s = db();
+  const cached = await s.get<DishwasherResponse>(K.cache);
+  if (cached) {
+    const busy = cached.state === "running" || cached.state === "paused" || cached.state === "delayed";
+    const maxAge = busy ? HOME_CONNECT.cacheRunningMs : HOME_CONNECT.cacheIdleMs;
+    if (Date.now() - Date.parse(cached.updatedAt) < maxAge) return cached;
+  }
+  try {
+    const body = await fetchDishwasher();
+    await s.set(K.cache, body, { ex: 24 * 3600 });
+    return body;
+  } catch (e) {
+    if (e instanceof HomeConnectNotConnected) throw e;
+    if (cached) return { ...cached, error: String((e as Error).message ?? e) };
+    throw e;
+  }
+}

@@ -5,6 +5,7 @@ import { isSleepTime, type SLEEP } from "@/config";
 import { DesignView, type DesignId } from "./designs";
 import { useDeployReload } from "./useDeployReload";
 import type {
+  DishwasherResponse,
   CalendarEvent,
   CalendarResponse,
   ClimateResponse,
@@ -104,6 +105,13 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
   const cal = usePoll<CalendarResponse>("/api/calendar", refresh.calendar, !asleep);
   // tado: sparsam abfragen (Limit ~100/Tag ohne Abo) – alle 15 min
   const climate = usePoll<ClimateResponse>("/api/climate", 15 * 60_000, !asleep && Boolean(design));
+  // Spülmaschine: Server cached 2–10 min, hier jede Minute nachsehen ist kostenlos
+  const [dwUrl] = useState(() =>
+    mock && typeof location !== "undefined" && new URLSearchParams(location.search).get("dw")
+      ? `/api/dishwasher?dw=${new URLSearchParams(location.search).get("dw")}`
+      : "/api/dishwasher",
+  );
+  const dishwasher = usePoll<DishwasherResponse>(dwUrl, 60_000, !asleep && Boolean(design));
 
   // Seite alle 6 h neu laden (gegen Speicherlecks)
   useEffect(() => {
@@ -142,6 +150,7 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
             umbrellaThreshold,
             climate: climate.data?.configured ? climate.data : null,
             reloadClimate: climate.reload,
+            dishwasher: dishwasher.data?.configured ? dishwasher.data : null,
           }}
         />
         {asleep && <div className="sleep-overlay" onClick={onSleepTap} aria-label="Antippen zum Aktivieren" />}

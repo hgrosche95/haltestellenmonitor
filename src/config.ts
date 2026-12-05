@@ -211,6 +211,14 @@ export const TIMEZONE = "Europe/Berlin";
  * tado X: angezeigte Räume (Name wie in der tado-App) in dieser Reihenfolge.
  * Leer = alle Räume.
  */
+export const HOME_CONNECT = {
+  /** Server-Cache: läuft die Maschine, öfter nachsehen */
+  cacheRunningMs: 2 * 60_000,
+  cacheIdleMs: 10 * 60_000,
+  /** Sicherheitsgrenze pro Tag (Home Connect erlaubt 1000 Anfragen) */
+  dailyBudget: 800,
+};
+
 export const TADO = {
   rooms: ["Wohnzimmer", "Büro", "Schlafzimmer", "Küche"],
   /** Raumdaten höchstens so oft bei tado abfragen (Cache auf dem Server) */

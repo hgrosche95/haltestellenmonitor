@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FLOOR_PLAN, HERO } from "@/config";
-import type { ClimateRoom, StopBoard, WeatherResponse } from "@/lib/types";
+import type { ClimateRoom, DishwasherResponse, StopBoard, WeatherResponse } from "@/lib/types";
 import {
   ClimateAllButtons,
   dateLong,
@@ -286,7 +286,8 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
         ) : (
           <span />
         )}
-        {vm.notices.length > 0 && <span className="w-notice">{vm.notices[0]}</span>}
+        {vm.dishwasher && <DishwasherPills dw={vm.dishwasher} />}
+        {vm.notices.length > 0 ? <span className="w-notice">{vm.notices[0]}</span> : <span className="w-spacer" />}
         {nav}
       </footer>
       <div className="x-status">{vm.status}</div>
@@ -394,6 +395,7 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
 
       <aside className="w-side">
         {home && <MusicCard home={home} />}
+        {vm.dishwasher && <DishwasherCard dw={vm.dishwasher} now={vm.now} />}
         {vm.climate && (
           <section className="w-card w-heat">
             <div className="w-heat-head">
@@ -505,6 +507,100 @@ function MusicCard({ home }: { home: SmartHome }) {
         </div>
       ))}
     </section>
+  );
+}
+
+/* ---------------- Spülmaschine ---------------- */
+
+const dwDone = (dw: DishwasherResponse) => Boolean(dw.doneAt) || dw.state === "finished";
+
+function fmtDur(sec: number) {
+  const m = Math.max(1, Math.round(sec / 60));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} h`;
+}
+
+/** Unterwegs: nur wenn etwas zu tun ist */
+function DishwasherPills({ dw }: { dw: DishwasherResponse }) {
+  if (!dwDone(dw) && dw.hints.length === 0) return null;
+  return (
+    <>
+      {dwDone(dw) && (
+        <span className="w-pill done">
+          <DishIcon />
+          Spülmaschine fertig
+        </span>
+      )}
+      {dw.hints.map((h) => (
+        <span className="w-pill" key={h}>
+          {h}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Zuhause: Karte, solange sie läuft, fertig ist oder etwas fehlt */
+function DishwasherCard({ dw, now }: { dw: DishwasherResponse; now: number }) {
+  const done = dwDone(dw);
+  const busy = dw.state === "running" || dw.state === "paused" || dw.state === "delayed";
+  if (!done && !busy && dw.state !== "action" && dw.state !== "error" && dw.hints.length === 0) return null;
+
+  // Restzeit seit der letzten Abfrage weiterzählen
+  const age = Math.max(0, (now - Date.parse(dw.updatedAt)) / 1000);
+  const left = dw.remainingSec !== undefined ? Math.max(0, dw.remainingSec - age) : undefined;
+  const startIn = dw.startInSec !== undefined ? Math.max(0, dw.startInSec - age) : undefined;
+
+  let big: string;
+  let side: React.ReactNode = null;
+  if (done) big = "Fertig – ausräumen";
+  else if (dw.state === "delayed") big = startIn !== undefined ? `startet um ${fmtTime(now + startIn * 1000)}` : "Startzeit gesetzt";
+  else if (dw.state === "paused") big = "pausiert";
+  else if (dw.state === "action") big = "Bitte an der Maschine nachsehen";
+  else if (dw.state === "error") big = "Störung – an der Maschine nachsehen";
+  else if (left !== undefined) {
+    big = `noch ${fmtDur(left)}`;
+    side = (
+      <span className="w-dw-eta">
+        fertig
+        <br />
+        ca. {fmtTime(now + left * 1000)}
+      </span>
+    );
+  } else big = "läuft";
+
+  return (
+    <section className={`w-card w-dw${done ? " done" : ""}`}>
+      <div className="w-dw-top">
+        <span className="w-dw-icon">
+          <DishIcon />
+        </span>
+        <span className="w-dw-text">
+          <small>Spülmaschine{dw.program ? ` · ${dw.program}` : ""}</small>
+          <b>{big}</b>
+        </span>
+        {side}
+      </div>
+      {busy && dw.progress !== undefined && (
+        <span className="w-dw-bar" role="img" aria-label={`${dw.progress} Prozent`}>
+          <span style={{ width: `${Math.min(100, Math.max(3, dw.progress))}%` }} />
+        </span>
+      )}
+      {dw.hints.map((h) => (
+        <span className="w-dw-hint" key={h}>
+          {h}
+        </span>
+      ))}
+    </section>
+  );
+}
+
+function DishIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="4" y="3" width="16" height="18" rx="2.5" />
+      <path d="M4 8h16M7.5 5.5h.01M10.5 5.5h.01" />
+      <circle cx="12" cy="14.5" r="3.2" />
+    </svg>
   );
 }
 
