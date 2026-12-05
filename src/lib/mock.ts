@@ -86,6 +86,13 @@ export function mockWeather(): WeatherResponse {
       const p = [5, 5, 5, 10, 10, 15, 20, 30, 55, 70, 80, 75, 60, 40, 20, 10, 10, 5][i];
       return { time: t.toISOString(), rainProbability: p, precipitation: p > 50 ? +(p / 60).toFixed(1) : 0 };
     }),
+    tomorrow: Array.from({ length: 10 }, (_, i) => {
+      const t = new Date();
+      t.setDate(t.getDate() + 1);
+      t.setHours(8 + i, 0, 0, 0);
+      const p = [5, 10, 10, 20, 45, 70, 75, 60, 30, 15][i];
+      return { time: t.toISOString(), rainProbability: p, precipitation: p > 50 ? +(p / 60).toFixed(1) : 0 };
+    }),
   };
 }
 

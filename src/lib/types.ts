@@ -42,6 +42,8 @@ export interface WeatherResponse {
   hourly: { time: string; rainProbability: number; precipitation: number; temperature?: number }[];
   /** heute 6 bis 24 Uhr, eine Stunde je Eintrag (für den Regenstreifen) */
   day?: { time: string; rainProbability: number; precipitation: number }[];
+  /** morgen 8 bis 18 Uhr (für den Abend) */
+  tomorrow?: { time: string; rainProbability: number; precipitation: number }[];
   error?: string;
 }
 

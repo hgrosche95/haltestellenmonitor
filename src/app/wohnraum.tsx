@@ -295,14 +295,18 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
   );
 }
 
-/** Regen heute von 6 bis 24 Uhr als Balkenstreifen mit Jetzt-Linie */
+const EVENING_HOUR = 19;
+
+/** Regen heute von 6 bis 24 Uhr als Balkenstreifen mit Jetzt-Linie, abends morgen 8 bis 18 Uhr */
 function RainDay({ w, now, threshold, fallback }: { w: WeatherResponse; now: number; threshold: number; fallback: string }) {
-  const day = w.day ?? [];
+  // ab 19 Uhr interessiert der nächste Tag: morgen 8 bis 18 Uhr
+  const evening = new Date(now).getHours() >= EVENING_HOUR && (w.tomorrow?.length ?? 0) >= 2;
+  const day = (evening ? w.tomorrow : w.day) ?? [];
   if (day.length < 2) return <div className="w-hint">{fallback}</div>;
   const t0 = Date.parse(day[0].time);
   const span = Date.parse(day[day.length - 1].time) + 3_600_000 - t0;
   const nowPct = ((now - t0) / span) * 100;
-  const showNow = nowPct > 0 && nowPct < 100;
+  const showNow = !evening && nowPct > 0 && nowPct < 100;
   const hourAt = (pct: number) => String(new Date(t0).getHours() + Math.round(((pct / 100) * span) / 3_600_000));
 
   // Text: ab jetzt bis Mitternacht
@@ -312,7 +316,15 @@ function RainDay({ w, now, threshold, fallback }: { w: WeatherResponse; now: num
   const firstDry = wetNow ? rest.find((h) => h.rainProbability < threshold) : undefined;
   let text: string;
   let wet = false;
-  if (rest.length === 0) text = fallback;
+  if (evening) {
+    const first = day.find((h) => h.rainProbability >= threshold);
+    wet = Boolean(first);
+    text = !first
+      ? "Morgen tagsüber trocken"
+      : first === day[0]
+        ? "Morgen früh schon Regen – Schirm einpacken"
+        : `Morgen ab ca. ${fmtHour(first.time)} Uhr Regen – Schirm einpacken`;
+  } else if (rest.length === 0) text = fallback;
   else if (wetNow) {
     wet = true;
     text = firstDry ? `Regen bis ca. ${fmtHour(firstDry.time)} Uhr – Schirm mitnehmen` : "Regen bis in die Nacht – Schirm mitnehmen";
@@ -324,17 +336,17 @@ function RainDay({ w, now, threshold, fallback }: { w: WeatherResponse; now: num
 
   return (
     <>
-      <span className="w-rain-label">Regen heute</span>
+      <span className="w-rain-label">{evening ? "Regen morgen" : "Regen heute"}</span>
       <div className="w-rain">
         <div
           className="w-rain-bars"
           role="img"
-          aria-label={`Regen heute: ${text}, höchstens ${max} Prozent`}
+          aria-label={`${evening ? "Regen morgen" : "Regen heute"}: ${text}, höchstens ${max} Prozent`}
           style={{ gridTemplateColumns: `repeat(${day.length}, minmax(0, 1fr))` }}
         >
           {day.map((h) => {
             const p = h.rainProbability;
-            const past = Date.parse(h.time) + 3_600_000 <= now;
+            const past = !evening && Date.parse(h.time) + 3_600_000 <= now;
             return (
               <span
                 key={h.time}
@@ -346,7 +358,7 @@ function RainDay({ w, now, threshold, fallback }: { w: WeatherResponse; now: num
           {showNow && <i className="w-rain-now" style={{ left: `${nowPct}%` }} aria-hidden />}
         </div>
         <div className="w-rain-axis" aria-hidden>
-          {[0, 100 / 3, 200 / 3, 100].map((pct) =>
+          {(evening ? [0, 50, 100] : [0, 100 / 3, 200 / 3, 100]).map((pct) =>
             showNow && Math.abs(pct - nowPct) < 9 ? null : (
               <span key={pct} style={{ left: `${pct}%` }}>
                 {hourAt(pct)}
@@ -628,7 +640,7 @@ function FloorPlan({
 }) {
   const room = (name: string) => rooms.find((r) => r.name.toLowerCase() === name.toLowerCase());
   const placed = FLOOR_PLAN.lamps.flatMap((l) => {
-    const d = lights.find((x) => x.name.toLowerCase().includes(l.match));
+    const d = lights.find((x) => l.match.some((m) => x.name.toLowerCase().includes(m)));
     return d ? [{ ...l, d }] : [];
   });
   const unplaced = lights.filter((d) => !placed.some((p) => p.d.id === d.id));

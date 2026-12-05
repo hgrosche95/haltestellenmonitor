@@ -44,6 +44,12 @@ export async function fetchWeather(): Promise<WeatherResponse> {
     precipitation: precs[6 + i] ?? 0,
   }));
 
+  const tomorrow = times.slice(32, 42).map((t, i) => ({
+    time: new Date(t * 1000).toISOString(),
+    rainProbability: probs[32 + i] ?? 0,
+    precipitation: precs[32 + i] ?? 0,
+  }));
+
   return {
     updatedAt: new Date().toISOString(),
     location: WEATHER_LOCATION.name,
@@ -59,5 +65,6 @@ export async function fetchWeather(): Promise<WeatherResponse> {
     },
     hourly,
     day,
+    tomorrow,
   };
 }
