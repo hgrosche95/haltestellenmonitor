@@ -11,7 +11,7 @@ import { HERO } from "@/config";
 import type { ClimateResponse, ClimateRoom, DeparturesResponse } from "@/lib/types";
 import type { Recipe } from "@/lib/recipes";
 import { findDurations } from "@/lib/durations";
-import { LeaveButton, LightSheet, useLongPress, useSmartHome, type SmartDevice, type SmartHome } from "../smarthome";
+import { LeaveButton, LightSheet, XIcon, useLongPress, usePendingAction, useSmartHome, type SmartDevice, type SmartHome } from "../smarthome";
 import { useDeployReload } from "../useDeployReload";
 
 /* ------------------------------------------------------------------ */
@@ -40,6 +40,8 @@ function fmt(secs: number) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
+const ALARM_SECS = 5 * 60;
+const STALE_SECS = 60 * 60;
 const clock = (ms: number) => new Date(ms).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 
 function useTimers() {
@@ -122,6 +124,7 @@ function TimerCard({ t, i, now, update }: { t: Timer; i: number; now: number; up
   const done = running && left <= 0;
   const idle = !running && t.left <= 0;
   const progress = t.total ? Math.min(1, Math.max(0, 1 - left / t.total)) : 0;
+  const reset = usePendingAction();
 
   const add = (secs: number) =>
     update(i, (x) => {
@@ -134,11 +137,16 @@ function TimerCard({ t, i, now, update }: { t: Timer; i: number; now: number; up
     <div className={`k-timer${done ? " ring" : ""}${!idle && !done ? " run" : ""}`} onClick={done ? () => update(i, () => EMPTY) : undefined}>
       <div className="k-timer-head">
         <span>{t.label || `Timer ${i + 1}`}</span>
-        {!idle && !done && (
-          <button className="k-x" onClick={() => update(i, () => EMPTY)} aria-label="Zurücksetzen">
-            ✕
-          </button>
-        )}
+        {!idle && !done &&
+          (reset.pending ? (
+            <button className="k-undo" onClick={reset.cancel}>
+              Rückgängig · {reset.left} s
+            </button>
+          ) : (
+            <button className="k-x" onClick={() => reset.arm(() => update(i, () => EMPTY))} aria-label="Timer zurücksetzen">
+              <XIcon />
+            </button>
+          ))}
       </div>
       {done ? (
         <div className="k-timer-done">
@@ -205,7 +213,10 @@ function RecipeList({ recipes, onOpen, onNew, onDelete }: { recipes: Recipe[]; o
         </button>
       </div>
       {recipes.length === 0 ? (
-        <p className="k-muted">Noch keine Rezepte. Tippe eins ein oder füge einen Link (z. B. von Chefkoch) ein.</p>
+        <div className="k-empty">
+          <b>Noch keine Rezepte</b>
+          <span>Über „Neues Rezept“ eintippen oder einen Link (z. B. von Chefkoch) einfügen.</span>
+        </div>
       ) : (
         <div className="k-cards">
           {recipes.map((r) => (
@@ -226,7 +237,7 @@ function RecipeList({ recipes, onOpen, onNew, onDelete }: { recipes: Recipe[]; o
                   }
                 }}
               >
-                {confirm === r.id ? "Löschen?" : "✕"}
+                {confirm === r.id ? "Löschen?" : <XIcon />}
               </button>
             </div>
           ))}
@@ -322,7 +333,7 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
     >
       <div className="k-recipe-head">
         <button className="k-btn" onClick={onClose}>
-          ‹ Rezepte
+          <svg className="k-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg> Rezepte
         </button>
         <h2>{r.title}</h2>
         <span className="k-step-no">{step < 0 ? "Zutaten" : `Schritt ${step + 1} von ${total}`}</span>
@@ -347,8 +358,8 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
       </div>
 
       <div className="k-recipe-foot">
-        <button className="k-nav" disabled={step < 0} onClick={() => go(-1)}>
-          ‹
+        <button className="k-nav" disabled={step < 0} onClick={() => go(-1)} aria-label="Vorheriger Schritt">
+          <svg className="k-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
         </button>
         <div className="k-chips">
           {durations.map((d) => (
@@ -366,8 +377,8 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
             </button>
           )}
         </div>
-        <button className="k-nav next" disabled={step >= total - 1} onClick={() => go(1)}>
-          ›
+        <button className="k-nav next" disabled={step >= total - 1} onClick={() => go(1)} aria-label="Nächster Schritt">
+          <svg className="k-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 5l7 7-7 7" /></svg>
         </button>
       </div>
     </div>
@@ -419,7 +430,7 @@ function Trams({ data, now }: { data: DeparturesResponse | null; now: number }) 
               <b className={n && n.leave <= 2 ? "hurry" : ""}>{!n ? (data ? "keine Abfahrt" : "…") : n.leave <= 0 ? "Jetzt los" : `Los in ${n.leave} min`}</b>
               <span className="k-muted">
                 {n
-                  ? `${n.d.destination} · ab ${clock(n.t)}${n.d.delayMinutes ? ` +${n.d.delayMinutes}` : ""}${next[1] ? ` · danach ${clock(next[1].t)}` : ""}`
+                  ? `${n.d.destination} · ab ${clock(n.t)}${n.d.delayMinutes ? ` +${n.d.delayMinutes}` : ""}${next[1] ? ` · danach ${next[1].leave < 60 ? `in ${next[1].leave} min` : `um ${clock(next[1].t)}`}` : ""}`
                   : label}
               </span>
             </div>
@@ -633,7 +644,13 @@ export function Kitchen() {
   useEffect(loadRecipes, [loadRecipes]);
 
   const ringing = timers.some((t) => t.endsAt !== null && remaining(t, now) <= 0);
-  useAlarm(ringing);
+  // Piepen höchstens 5 min lang; nach einer Stunde räumt sich ein vergessener Timer selbst weg
+  useAlarm(timers.some((t) => t.endsAt !== null && remaining(t, now) <= 0 && remaining(t, now) > -ALARM_SECS));
+  useEffect(() => {
+    timers.forEach((t, i) => {
+      if (t.endsAt !== null && remaining(t, now) <= -STALE_SECS) update(i, () => EMPTY);
+    });
+  }, [timers, now, update]);
 
   // Auf schmaleren Displays (z. B. Fire HD 8) zwei Ansichten: Kochen | Bahn & Heizung
   const [page, setPage] = useState<"cook" | "info">("cook");

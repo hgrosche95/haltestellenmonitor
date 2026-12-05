@@ -21,6 +21,7 @@
   --soon: #a83a32;
   --late: #a83a32;
   --rain: #2f5d62;
+  --accent-ink: #2f5d62;
   --badge: #22262a;
   --badge-text: #f4f7f6;
   --lamp: #f4c25b;
@@ -48,9 +49,11 @@
   --bg: #121416;
   --panel: #1c2022;
   --text: #e8e4dc;
-  --muted: #8f8a82;
+  --muted: #a39e95;
   --line: #2a2f32;
-  --accent: #3f7a80;
+  --accent: #2a5257;
+  --accent-ink: #8cc4c9;
+  --rain: #8cc4c9;
   --accent-soft: #24393b;
   --soon: #e07a6e;
   --late: #e07a6e;
@@ -81,11 +84,17 @@
   box-sizing: border-box;
 }
 .w-label {
-  font-size: calc(var(--u) * 1.3);
+  font-size: calc(var(--u) * 1.9);
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
+  color: var(--text);
+}
+.dW ::selection {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.dW button:focus-visible {
+  outline: calc(var(--u) * 0.3) solid var(--accent-ink);
+  outline-offset: calc(var(--u) * 0.25);
 }
 
 /* ---- Abfahrten ---- */
@@ -378,6 +387,9 @@
 .w-hour.wet {
   background: var(--accent-soft);
 }
+.w-hour.wet small {
+  color: var(--text);
+}
 .w-hour.wet svg,
 .w-hour.wet .w-hour-note {
   color: var(--rain);
@@ -396,7 +408,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: calc(var(--u) * 0.7);
+  gap: calc(var(--u) * 1.1);
   overflow: hidden;
 }
 .w-ev {
@@ -406,11 +418,13 @@
   min-width: 0;
 }
 .w-ev > b {
-  font-size: calc(var(--u) * 1.6);
+  font-size: calc(var(--u) * 1.8);
+  color: var(--accent-ink);
   white-space: nowrap;
 }
 .w-ev > span {
-  font-size: calc(var(--u) * 1.8);
+  font-size: calc(var(--u) * 2.2);
+  font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -650,19 +664,19 @@
 }
 .w-zone-label em {
   font-style: normal;
-  font-size: calc(var(--u) * 1.15);
+  font-size: calc(var(--u) * 1.3);
   color: var(--muted);
 }
 .w-zone-label.hot em {
-  color: #a83a32;
+  color: var(--late);
   font-weight: 700;
 }
 .w-zone-label.idle b {
   color: var(--muted);
 }
 .w-zone-label small {
-  font-size: calc(var(--u) * 1);
-  color: var(--accent);
+  font-size: calc(var(--u) * 1.2);
+  color: var(--accent-ink);
 }
 .w-place {
   font-size: calc(var(--u) * 1.2);
@@ -686,11 +700,12 @@
   transform: none;
 }
 .w-lamp-dot {
-  width: calc(var(--u) * 4.7);
-  height: calc(var(--u) * 4.7);
+  width: calc(var(--u) * 5.2);
+  height: calc(var(--u) * 5.2);
   border-radius: 50%;
   background: var(--panel);
-  border: 2px solid var(--furn-line);
+  border: 2px solid var(--muted);
+  box-shadow: 0 calc(var(--u) * 0.2) calc(var(--u) * 0.6) rgba(34, 38, 42, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -711,7 +726,7 @@
   transform: scale(0.94);
 }
 .w-lamp-name {
-  font-size: calc(var(--u) * 1.15);
+  font-size: calc(var(--u) * 1.35);
   font-weight: 700;
   background: rgba(251, 249, 245, 0.86);
   border-radius: 999px;
@@ -858,9 +873,10 @@
 }
 .w-heat p {
   margin: 0;
-  font-size: calc(var(--u) * 1.45);
-  line-height: 1.35;
-  color: var(--muted);
+  font-size: calc(var(--u) * 2);
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
 }
 .w-heat-actions {
   margin-top: auto;
@@ -884,10 +900,21 @@
   font-family: inherit;
 }
 
-.w-heat-actions button.warn {
-  background: var(--late);
+.w-heat-actions button.warn,
+.dW .b-leave-btn.pending {
+  background: #a83a32;
   color: #fff;
 }
 .w-heat-actions button:disabled {
   opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dW *,
+  .dW *::before,
+  .dW *::after {
+    transition-duration: 0.01s !important;
+    animation-duration: 0.01s !important;
+    animation-iteration-count: 1 !important;
+  }
 }

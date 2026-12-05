@@ -330,7 +330,6 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
         <div className="w-plan-head">
           <span>
             <h1>Die Wohnung</h1>
-            <small>Licht antippen = an/aus · halten = dimmen · Zone antippen = Heizung</small>
           </span>
           {home && <LeaveButton home={home} />}
         </div>
@@ -340,8 +339,8 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
             rooms={rooms}
             lights={lights}
             onRoom={(r) => r.id !== undefined && setOpenRoom(r)}
-            onToggle={(d) => home?.bridge.setOn(d.id, !d.on)}
-            onLong={(d) => d.dimmable && setOpenLamp(d)}
+            onToggle={(d) => setOpenLamp(d)}
+            onLong={(d) => home?.bridge.setOn(d.id, !d.on)}
           />
         </div>
       </section>
@@ -394,6 +393,7 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
           d={home.state.devices.find((x) => x.id === openLamp.id) ?? openLamp}
           onLevel={(p) => home.bridge.setLevel(openLamp.id, p)}
           onOff={() => home.bridge.setOn(openLamp.id, false)}
+          onOn={() => home.bridge.setOn(openLamp.id, true)}
           onClose={() => setOpenLamp(null)}
         />
       )}

@@ -22,9 +22,8 @@
   position: fixed;
   right: calc(var(--u) * 1.4);
   bottom: calc(var(--u) * 0.5);
-  font-size: calc(var(--u) * 1);
+  font-size: calc(var(--u) * 1.15);
   color: var(--muted);
-  opacity: 0.7;
 }
 
 .x-bars-wrap {
@@ -1760,6 +1759,10 @@ button.b-room {
 }
 .b-leave-btn:disabled {
   opacity: 0.35;
+}
+.b-leave-btn.pending {
+  background: #a83a32;
+  color: #fff;
 }
 .b-leave-btn.done {
   background: var(--go);

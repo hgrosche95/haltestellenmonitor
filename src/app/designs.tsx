@@ -8,7 +8,7 @@
 import { WohnraumView } from "./wohnraum";
 import { useEffect, useRef, useState } from "react";
 import { HERO } from "@/config";
-import { LeaveButton, LightsCard, MusicCard, useSmartHome, type SmartHome } from "./smarthome";
+import { LeaveButton, LightsCard, MusicCard, usePendingAction, useSmartHome, type SmartHome } from "./smarthome";
 import type { CalendarEvent, ClimateResponse, ClimateRoom, Departure, StopBoard, WeatherResponse } from "@/lib/types";
 
 const TZ = "Europe/Berlin";
@@ -617,21 +617,15 @@ function ClimateCard({ vm }: { vm: ViewModel }) {
 }
 
 /**
- * „Alle aus“ (zweimal tippen zum Bestätigen) und „Zeitplan“, sobald ein Raum
- * manuell gesteuert ist.
+ * „Alle aus“ (läuft erst nach 5 s, bis dahin rückgängig) und „Zeitplan“,
+ * sobald ein Raum manuell gesteuert ist.
  */
 export function ClimateAllButtons({ rooms, onDone }: { rooms: ClimateRoom[]; onDone: () => void }) {
-  const [confirm, setConfirm] = useState(false);
+  const pending = usePendingAction();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const allOff = rooms.length > 0 && rooms.every((r) => r.target === undefined);
   const anyManual = rooms.some((r) => r.manual);
-
-  useEffect(() => {
-    if (!confirm) return;
-    const id = setTimeout(() => setConfirm(false), 4000);
-    return () => clearTimeout(id);
-  }, [confirm]);
 
   const send = async (action: "off" | "resume") => {
     setBusy(true);
@@ -648,7 +642,6 @@ export function ClimateAllButtons({ rooms, onDone }: { rooms: ClimateRoom[]; onD
       setFailed(true);
     } finally {
       setBusy(false);
-      setConfirm(false);
     }
   };
 
@@ -662,11 +655,11 @@ export function ClimateAllButtons({ rooms, onDone }: { rooms: ClimateRoom[]; onD
       {!allOff && (
         <button
           type="button"
-          className={`b-pill${confirm ? " warn" : ""}`}
+          className={`b-pill${pending.pending ? " warn" : ""}`}
           disabled={busy}
-          onClick={() => (confirm ? send("off") : setConfirm(true))}
+          onClick={() => (pending.pending ? pending.cancel() : pending.arm(() => void send("off")))}
         >
-          {failed ? "Fehler" : confirm ? "Wirklich alle aus?" : "Alle aus"}
+          {pending.pending ? `Rückgängig · ${pending.left} s` : failed ? "Fehler – nochmal" : "Alle aus"}
         </button>
       )}
     </>

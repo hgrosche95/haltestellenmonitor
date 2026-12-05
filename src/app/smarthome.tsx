@@ -138,6 +138,46 @@ export function statusNote(home: SmartHome) {
   return null;
 }
 
+/**
+ * Gefährliche Sammel-Aktionen laufen erst nach ein paar Sekunden.
+ * Bis dahin nimmt ein zweites Tippen sie zurück („Rückgängig · 4 s“).
+ */
+export function usePendingAction(seconds = 5) {
+  const [left, setLeft] = useState(0);
+  const action = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (left <= 0) return;
+    const id = setTimeout(() => {
+      if (left > 1) return setLeft(left - 1);
+      const fn = action.current;
+      action.current = null;
+      setLeft(0);
+      fn?.();
+    }, 1000);
+    return () => clearTimeout(id);
+  }, [left]);
+  return {
+    pending: left > 0,
+    left,
+    arm: (fn: () => void) => {
+      action.current = fn;
+      setLeft(seconds);
+    },
+    cancel: () => {
+      action.current = null;
+      setLeft(0);
+    },
+  };
+}
+
+export function XIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
 /** „Ich gehe“: alle Lampen/Steckdosen aus, Musik pausieren (außer keepOnWhenLeaving) */
 export function LeaveButton({ home }: { home: SmartHome }) {
   const keep = SMART_HOME.keepOnWhenLeaving.map((n) => n.trim().toLowerCase());
@@ -145,6 +185,10 @@ export function LeaveButton({ home }: { home: SmartHome }) {
   const lights = mine.filter((d) => d.kind !== "speaker" && d.on);
   const music = mine.filter((d) => d.kind === "speaker" && d.playing);
   const [done, setDone] = useState(false);
+  const pending = usePendingAction();
+  // beim Ausführen den aktuellen Stand nehmen, nicht den vom Antippen
+  const latest = useRef({ lights, music });
+  latest.current = { lights, music };
   useEffect(() => {
     if (!done) return;
     const id = setTimeout(() => setDone(false), 3000);
@@ -154,15 +198,18 @@ export function LeaveButton({ home }: { home: SmartHome }) {
   return (
     <button
       type="button"
-      className={`b-leave-btn${done ? " done" : ""}`}
-      disabled={home.state.status !== "ready" || (lights.length === 0 && music.length === 0 && !done)}
+      className={`b-leave-btn${done ? " done" : ""}${pending.pending ? " pending" : ""}`}
+      disabled={home.state.status !== "ready" || (lights.length === 0 && music.length === 0 && !done && !pending.pending)}
       onClick={() => {
-        lights.forEach((d) => home.bridge.setOn(d.id, false));
-        music.forEach((d) => home.bridge.setPlaying?.(d.id, false));
-        setDone(true);
+        if (pending.pending) return pending.cancel();
+        pending.arm(() => {
+          latest.current.lights.forEach((d) => home.bridge.setOn(d.id, false));
+          latest.current.music.forEach((d) => home.bridge.setPlaying?.(d.id, false));
+          setDone(true);
+        });
       }}
     >
-      {done ? "Alles aus – bis später!" : "Alles ausschalten"}
+      {pending.pending ? `Rückgängig · ${pending.left} s` : done ? "Alles aus – bis später!" : "Alles ausschalten"}
     </button>
   );
 }
@@ -292,7 +339,7 @@ function DiagSheet({ list, onClose }: { list: DeviceDiag[]; onClose: () => void 
             <span>{list.length} Geräte von Google Home</span>
           </div>
           <button type="button" className="b-sheet-x" onClick={onClose} aria-label="Schließen">
-            ✕
+            <XIcon />
           </button>
         </div>
         <div className="b-diag-list">
@@ -366,11 +413,13 @@ export function LightSheet({
   d,
   onLevel,
   onOff,
+  onOn,
   onClose,
 }: {
   d: SmartDevice;
   onLevel: (p: number) => void;
   onOff: () => void;
+  onOn?: () => void;
   onClose: () => void;
 }) {
   useEffect(() => {
@@ -390,9 +439,10 @@ export function LightSheet({
             </span>
           </div>
           <button type="button" className="b-sheet-x" onClick={onClose} aria-label="Schließen">
-            ✕
+            <XIcon />
           </button>
         </div>
+        {d.dimmable !== false && (
         <div className="b-levels">
           {[10, 30, 60, 100].map((p) => (
             <button
@@ -405,10 +455,17 @@ export function LightSheet({
             </button>
           ))}
         </div>
+        )}
         <div className="b-sheet-actions">
-          <button type="button" onClick={onOff}>
-            Aus
-          </button>
+          {d.on || !onOn ? (
+            <button type="button" onClick={onOff} disabled={!d.on}>
+              Aus
+            </button>
+          ) : (
+            <button type="button" className="primary" onClick={onOn}>
+              An
+            </button>
+          )}
           <button type="button" onClick={onClose}>
             Fertig
           </button>

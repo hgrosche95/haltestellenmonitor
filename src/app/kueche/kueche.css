@@ -9,8 +9,10 @@
   --line: #e4ded4;
   --soft: #efebe4;
   --petrol: #2f5d62;
+  --petrol-ink: #2f5d62;
   --petrol-soft: #dce8e6;
   --brick: #a83a32;
+  --brick-ink: #a83a32;
   --lamp: #f4c25b;
   /* Namen aus smarthome.tsx (LightSheet, LeaveButton) */
   --panel: var(--card);
@@ -40,12 +42,14 @@
   --bg: #121416;
   --card: #1c2022;
   --ink: #e8e4dc;
-  --muted: #8f8a82;
+  --muted: #a39e95;
   --line: #2a2f32;
   --soft: #262b2e;
-  --petrol: #3f7a80;
+  --petrol: #2a5257;
+  --petrol-ink: #8cc4c9;
   --petrol-soft: #24393b;
-  --brick: #c4584e;
+  --brick: #a83a32;
+  --brick-ink: #ec8c80;
 }
 .k-root button {
   font: inherit;
@@ -67,8 +71,38 @@
 .k-muted {
   color: var(--muted);
 }
+.k-root ::selection {
+  background: var(--petrol-soft);
+  color: var(--ink);
+}
+.k-root button:focus-visible {
+  outline: calc(0.35 * var(--u)) solid var(--petrol-ink);
+  outline-offset: calc(0.3 * var(--u));
+}
+.k-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1 * var(--u));
+  text-align: center;
+  padding-bottom: calc(4 * var(--u));
+}
+.k-empty b {
+  font-size: calc(3.4 * var(--u));
+  font-weight: 800;
+  font-stretch: 85%;
+}
+.k-empty span {
+  max-width: 34ch;
+  font-size: calc(2 * var(--u));
+  line-height: 1.35;
+  color: var(--muted);
+  text-wrap: balance;
+}
 .k-error {
-  color: var(--brick);
+  color: var(--brick-ink);
   font-weight: 600;
 }
 
@@ -120,12 +154,42 @@
   font-weight: 700;
 }
 .k-x {
-  width: calc(5.2 * var(--u));
-  height: calc(5.2 * var(--u));
+  width: max(44px, calc(5.2 * var(--u)));
+  height: max(44px, calc(5.2 * var(--u)));
+  display: flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.14) !important;
   font-size: calc(2.2 * var(--u)) !important;
   font-weight: 700;
+}
+.k-undo {
+  height: max(44px, calc(5.2 * var(--u)));
+  padding: 0 calc(1.8 * var(--u)) !important;
+  border-radius: 999px;
+  background: #f4f7f6 !important;
+  color: #2f5d62 !important;
+  font-size: calc(1.8 * var(--u)) !important;
+  font-weight: 800;
+}
+.k-x svg {
+  width: calc(2.4 * var(--u));
+  height: calc(2.4 * var(--u));
+}
+.k-chev {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+.k-nav .k-chev {
+  width: calc(4 * var(--u));
+  height: calc(4 * var(--u));
+}
+.k-btn .k-chev {
+  width: calc(2.2 * var(--u));
+  height: calc(2.2 * var(--u));
+  margin-left: calc(-0.4 * var(--u));
 }
 .k-timer.run {
   background: var(--petrol);
@@ -276,7 +340,11 @@
   line-height: 1;
 }
 .k-btn {
-  height: calc(5.6 * var(--u));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(0.6 * var(--u));
+  height: max(48px, calc(5.6 * var(--u)));
   padding: 0 calc(2.2 * var(--u)) !important;
   border-radius: 999px;
   background: var(--soft) !important;
@@ -327,12 +395,17 @@
   position: absolute;
   top: calc(1 * var(--u));
   right: calc(1 * var(--u));
-  min-width: calc(4.4 * var(--u));
-  height: calc(4.4 * var(--u));
+  min-width: max(48px, calc(4.4 * var(--u)));
+  height: max(48px, calc(4.4 * var(--u)));
   border-radius: 999px;
   color: var(--muted) !important;
   font-size: calc(1.6 * var(--u)) !important;
   font-weight: 700;
+}
+.k-del {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .k-del.warn {
   background: var(--brick) !important;
@@ -410,7 +483,7 @@
 .k-step-no {
   font-size: calc(2 * var(--u));
   font-weight: 700;
-  color: var(--petrol);
+  color: var(--petrol-ink);
   white-space: nowrap;
 }
 .k-progress {
@@ -482,10 +555,9 @@
   height: calc(8.4 * var(--u));
   border-radius: calc(2.8 * var(--u));
   background: var(--soft) !important;
-  font-size: calc(7 * var(--u)) !important;
-  font-weight: 500;
-  line-height: 1;
-  padding-bottom: calc(0.8 * var(--u)) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .k-nav.next {
   background: var(--ink) !important;
@@ -557,7 +629,7 @@
   line-height: 1;
 }
 .k-tram-info b.hurry {
-  color: var(--brick);
+  color: var(--brick-ink);
 }
 .k-tram-info span {
   font-size: calc(1.6 * var(--u));
@@ -651,11 +723,15 @@
 }
 .k-heat-row.on .k-heat-name small,
 .k-heat-row.on .k-heat-auto {
-  color: var(--brick) !important;
+  color: var(--brick-ink) !important;
   font-weight: 700;
 }
 .k-heat-auto {
+  min-height: 44px;
+  margin: -10px 0 !important;
   padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -665,7 +741,7 @@
   font-stretch: 85%;
 }
 .k-heat-row > button {
-  height: calc(5.2 * var(--u));
+  height: max(44px, calc(5.2 * var(--u)));
   border-radius: calc(1.6 * var(--u));
   background: var(--card) !important;
   font-size: calc(2.8 * var(--u)) !important;
@@ -677,10 +753,10 @@
   font-weight: 800;
 }
 .k-heat-row.on .k-heat-target {
-  color: var(--brick);
+  color: var(--brick-ink);
 }
 .k-heat-target.pending {
-  color: var(--petrol) !important;
+  color: var(--petrol-ink) !important;
 }
 
 .k-lights {
@@ -778,8 +854,8 @@
   text-overflow: ellipsis;
 }
 .k-music button {
-  width: calc(5.6 * var(--u));
-  height: calc(5.6 * var(--u));
+  width: max(48px, calc(5.6 * var(--u)));
+  height: max(48px, calc(5.6 * var(--u)));
   flex: none;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.16) !important;
@@ -826,6 +902,16 @@
   font-weight: 800;
   padding: 0;
 }
+.k-root.dark .k-side > .b-leave-btn:not(.done):not(.pending) {
+  background: var(--soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+.k-root .k-side > .b-leave-btn.pending {
+  background: var(--brick);
+  color: #fff;
+  box-shadow: none;
+}
 .k-side > .b-leave-btn.done {
   background: var(--petrol);
   color: #f4f7f6;
@@ -870,7 +956,7 @@
   white-space: nowrap;
 }
 .k-tab-timer {
-  color: var(--petrol);
+  color: var(--petrol-ink);
   font-weight: 700;
 }
 .k-tab-timer.ring {
@@ -886,7 +972,7 @@
   padding: calc(0.5 * var(--u));
 }
 .k-tabs button {
-  height: calc(5 * var(--u));
+  height: max(44px, calc(5 * var(--u)));
   padding: 0 calc(2.8 * var(--u)) !important;
   border-radius: 999px;
   font-size: calc(1.9 * var(--u)) !important;
@@ -941,5 +1027,15 @@
   .k-info {
     grid-template-columns: 1fr;
     overflow-y: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .k-root *,
+  .k-root *::before,
+  .k-root *::after {
+    transition-duration: 0.01s !important;
+    animation-duration: 0.01s !important;
+    animation-iteration-count: 1 !important;
   }
 }
