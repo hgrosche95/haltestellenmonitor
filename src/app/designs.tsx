@@ -377,16 +377,19 @@ function DeparturesPage({ vm, style }: { vm: ViewModel; style?: React.CSSPropert
   const w = vm.weather && !vm.weather.error && vm.weather.hourly ? vm.weather : null;
   const rain = w ? rainSummary(w, vm.umbrellaThreshold) : null;
   const groups = vm.events ? groupEvents(vm.events, vm.now) : [];
-  const many = (vm.stops?.length ?? 0) > 2;
+  // volle Liste (3×2 Karten) nur in der erweiterten Ansicht
+  const many = vm.extendedView && (vm.stops?.length ?? 0) > 2;
 
   // Große Anzeige oben: nur die nächste erreichbare Bahn laut HERO (config.ts)
   const all = (vm.stops ?? [])
     .filter((st) => st.label === HERO.stop)
     .flatMap((st) => prepare(st, vm.now).filter((d) => !d.cancelled && HERO.lines.includes(d.line)).map((d) => ({ st, d })));
   const hero = all.sort((x, y) => x.d.leaveMins - y.d.leaveMins)[0];
+  // Standardansicht: nur die nächsten Termine, Rest in der erweiterten Ansicht
+  const nextEvents = groups.flatMap((g) => g.items.filter((e) => !e.past).map((e) => ({ ...e, day: g.label }))).slice(0, 2);
 
   return (
-    <main className={`dB${many ? " wide" : ""}`} data-theme={vm.theme} style={style}>
+    <main className={`dB${many ? " wide" : " far"}`} data-theme={vm.theme} style={style}>
       <section className="b-main">
         {hero && !many && (
           <div className={`b-hero ${hero.d.state}`}>
@@ -415,7 +418,60 @@ function DeparturesPage({ vm, style }: { vm: ViewModel; style?: React.CSSPropert
           </div>
         )}
 
-        <div className={`b-lists${many ? " many" : ""}`}>
+        {!many && (
+          <div className="b-far">
+            {vm.stops?.map((st) => {
+              // die Fahrt aus der großen Karte nicht noch einmal zeigen
+              const deps = prepare(st, vm.now).filter((d) => !(hero && hero.st === st && hero.d.key === d.key));
+              const d = deps[0];
+              const next = deps[1];
+              return (
+                <div className={`b-far-row ${d?.state ?? ""}`} key={`${st.label}|${st.subtitle}`}>
+                  {d ? (
+                    <>
+                      <span className={`b-line m-${d.mode}`}>{d.line}</span>
+                      <div className="b-far-text">
+                        <div className="b-far-dest">{d.destination}</div>
+                        <div className="b-far-sub">
+                          {st.label}
+                          {d.cancelled ? null : <> · ab {d.depClock}</>}
+                          {d.delay ? <b className="late"> +{d.delay}</b> : !d.realtime && !d.cancelled ? " (Plan)" : null}
+                          {next && !next.cancelled && <> · danach {next.leaveMins < 60 ? `in ${next.leaveMins} min` : `um ${next.depClock}`}</>}
+                        </div>
+                      </div>
+                      <div className="b-far-leave">
+                        {d.state === "cancelled" ? (
+                          <b className="late">fällt aus</b>
+                        ) : d.state === "go" ? (
+                          <b>Jetzt los</b>
+                        ) : d.leaveMins >= 60 ? (
+                          <>
+                            <small>Los um</small>
+                            <b>{fmtTime(vm.now + d.leaveMins * 60_000)}</b>
+                          </>
+                        ) : (
+                          <>
+                            <small>Los in</small>
+                            <b>{d.leaveMins}</b>
+                            <small>min</small>
+                          </>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="b-far-text">
+                      <div className="b-far-sub">{st.label}</div>
+                      <div className="x-empty">{st.error ? "Keine Daten" : "Keine weitere erreichbare Verbindung"}</div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {many && (
+        <div className="b-lists many">
           {vm.stops?.map((st) => (
             <div className="b-card" key={`${st.label}|${st.subtitle}`}>
               <div className="b-card-head">
@@ -451,6 +507,7 @@ function DeparturesPage({ vm, style }: { vm: ViewModel; style?: React.CSSPropert
             </div>
           ))}
         </div>
+        )}
         {many ? (
           <button className="b-more" onClick={vm.toggleExtended}>
             <span className="b-mini-clock">{fmtTime(vm.now)}</span>Weniger anzeigen
@@ -488,18 +545,21 @@ function DeparturesPage({ vm, style }: { vm: ViewModel; style?: React.CSSPropert
 
         <div className="b-card b-cal">
           <div className="b-cal-title">Termine</div>
-          {vm.calendarConfigured && groups.length === 0 && <div className="x-empty">Keine Termine</div>}
-          {groups.map((g) => (
-            <div key={g.label}>
-              <div className="b-cal-day">{g.label}</div>
-              {g.items.map((e, i) => (
-                <div className={`b-ev${e.past ? " past" : ""}`} key={i}>
-                  <span>{e.allDay ? "Ganztägig" : fmtTime(Date.parse(e.start))}</span>
-                  <b>{e.title}</b>
-                </div>
-              ))}
+          {vm.calendarConfigured && nextEvents.length === 0 && <div className="x-empty">Keine Termine</div>}
+          {nextEvents.map((e, i) => (
+            <div className="b-ev" key={i}>
+              <span>
+                {e.day === "Heute" ? "" : "Morgen "}
+                {e.allDay ? (e.day === "Heute" ? "Heute" : "") : fmtTime(Date.parse(e.start))}
+              </span>
+              <b>{e.title}</b>
             </div>
           ))}
+          {groups.reduce((n, g) => n + g.items.filter((e) => !e.past).length, 0) > nextEvents.length && (
+            <div className="b-cal-more">
+              + {groups.reduce((n, g) => n + g.items.filter((e) => !e.past).length, 0) - nextEvents.length} weitere
+            </div>
+          )}
         </div>
       </aside>
       {vm.notices.length > 0 && <div className="b-notice">{vm.notices[0]}</div>}

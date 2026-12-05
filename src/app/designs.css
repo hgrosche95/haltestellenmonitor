@@ -1983,3 +1983,177 @@ button.b-room {
   color: var(--muted);
   word-break: break-word;
 }
+
+/* =====================================================================
+ * B: Standardansicht für die Wand – lesbar aus mehreren Metern.
+ *    Eine große Zeile pro Haltestelle, schmalere Seitenspalte,
+ *    größere Knöpfe. Die erweiterte Ansicht (.wide) bleibt unverändert.
+ * ===================================================================== */
+.dB.far {
+  grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr);
+}
+.b-far {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 1.4);
+  flex: 1;
+  min-height: 0;
+}
+.b-far-row {
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(var(--u) * 1.8);
+  background: var(--panel);
+  border-radius: calc(var(--u) * 2.2);
+  padding: calc(var(--u) * 1.2) calc(var(--u) * 2.4);
+  min-height: 0;
+}
+.b-far-row .b-line {
+  min-width: calc(var(--u) * 6.6);
+  height: calc(var(--u) * 4.8);
+  padding: 0 calc(var(--u) * 1);
+  font-size: calc(var(--u) * 2.9);
+  font-weight: 800;
+}
+.b-far-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.3);
+}
+.b-far-dest {
+  font-size: calc(var(--u) * 3.5);
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.b-far-sub {
+  font-size: calc(var(--u) * 1.8);
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.b-far-sub .late {
+  color: var(--late);
+}
+.b-far-leave {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--u) * 0.5);
+  white-space: nowrap;
+  line-height: 0.9;
+}
+.b-far-leave small {
+  font-size: calc(var(--u) * 2.1);
+  font-weight: 600;
+  color: var(--muted);
+}
+.b-far-leave b {
+  font-size: calc(var(--u) * 7.4);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.b-far-row.soon .b-far-leave b {
+  color: var(--soon);
+}
+.b-far-row.go .b-far-leave b {
+  color: var(--go);
+  font-size: calc(var(--u) * 4.4);
+  letter-spacing: -0.02em;
+}
+.b-far-row.cancelled .b-far-dest {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.b-far-row.cancelled .b-far-leave b {
+  font-size: calc(var(--u) * 3.2);
+  color: var(--late);
+}
+.b-far-row .x-empty {
+  font-size: calc(var(--u) * 2.4);
+  padding: 0;
+}
+
+/* Seitenspalte: Uhr, Temperatur, Regenhinweis groß; nur 2 Termine */
+.dB.far .b-hint {
+  font-size: calc(var(--u) * 1.7);
+  font-weight: 700;
+  margin-top: calc(var(--u) * 1);
+}
+.dB.far .b-cw-temp b {
+  font-size: calc(var(--u) * 4.4);
+}
+.dB.far .b-cw-temp span {
+  font-size: calc(var(--u) * 1.6);
+}
+.dB.far .b-date {
+  font-size: calc(var(--u) * 1.7);
+}
+.dB.far .b-cal-title {
+  font-size: calc(var(--u) * 2);
+  margin-bottom: calc(var(--u) * 0.8);
+}
+.dB.far .b-ev {
+  grid-template-columns: calc(var(--u) * 10) minmax(0, 1fr);
+  font-size: calc(var(--u) * 2.1);
+  padding: calc(var(--u) * 0.5) 0;
+}
+.b-cal-more {
+  margin-top: calc(var(--u) * 0.6);
+  font-size: calc(var(--u) * 1.5);
+  color: var(--muted);
+}
+
+/* Größere Knöpfe zum Tippen (mind. ~56 px hoch) */
+.b-more {
+  min-height: calc(var(--u) * 4.6);
+  font-size: calc(var(--u) * 1.8);
+}
+.b-pager .dB {
+  padding-bottom: calc(var(--u) * 6);
+}
+.b-dots {
+  bottom: calc(var(--u) * 0.8);
+  padding: calc(var(--u) * 0.4);
+}
+.b-dots button {
+  font-size: calc(var(--u) * 1.6);
+  min-height: calc(var(--u) * 4);
+  padding: 0 calc(var(--u) * 2.6);
+}
+
+/* Zuhause: etwas größere Schrift in Kacheln und kleinen Knöpfen */
+.b-home .b-dev-name {
+  font-size: calc(var(--u) * 1.65);
+}
+.b-home .b-dev-meta {
+  font-size: calc(var(--u) * 1.45);
+}
+.b-home .b-pill {
+  font-size: calc(var(--u) * 1.4);
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 1.4);
+}
+/* erweiterte Ansicht: wegen der größeren Knöpfe unten etwas kompakter */
+.b-lists.many {
+  grid-auto-rows: minmax(0, 1fr);
+}
+.b-lists.many .b-card {
+  padding: calc(var(--u) * 1.1) calc(var(--u) * 1.8);
+  overflow: hidden;
+}
+.b-lists.many .b-card-head {
+  margin-bottom: calc(var(--u) * 0.3);
+}
+.b-lists.many .b-row {
+  padding: calc(var(--u) * 0.6) 0;
+}
+.b-lists.many .b-row .b-leave b {
+  font-size: calc(var(--u) * 3.2);
+}
