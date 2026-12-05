@@ -1,24 +1,36 @@
-/* Küche im Wohnraum-Stil: Leinen, Petrol, Ziegelrot nur für „fertig“/Heizen.
+/* Küche im Flat-White-Glas wie der Wandmonitor: warmer Grund, helle Glasflächen ohne Unschärfe
+ * (schont den Fire HD 8), Lampengelb für die nächste Bahn, Ziegelrot nur für „fertig“/Heizen.
  * Fire HD 8 & Co.: zwei Seiten (Kochen | Zuhause); sehr breite Displays: alles nebeneinander. */
 .k-root {
   --u: min(1.25vh, 0.78vw);
-  --bg: #efebe4;
-  --card: #fbf9f5;
-  --ink: #22262a;
-  --muted: #6e6a63;
-  --line: #e4ded4;
-  --soft: #efebe4;
-  --petrol: #2f5d62;
-  --petrol-ink: #2f5d62;
-  --petrol-soft: #dce8e6;
-  --brick: #a83a32;
-  --brick-ink: #a83a32;
+  --bg: #e8ddd0;
+  --blobs: radial-gradient(44% 55% at 22% 30%, rgba(255, 214, 130, 0.6), transparent 70%),
+    radial-gradient(48% 65% at 92% 92%, rgba(140, 110, 90, 0.45), transparent 70%),
+    radial-gradient(40% 52% at 80% 6%, rgba(255, 255, 255, 0.7), transparent 70%);
+  --card: rgba(255, 255, 255, 0.5);
+  --strong: rgba(255, 255, 255, 0.9);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 8px 10px -8px rgba(70, 20, 10, 0.25), 0 26px 70px -24px rgba(70, 20, 10, 0.3);
+  --well-shadow: inset 0 1px 2px rgba(70, 20, 10, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.8);
+  --ink: #12161d;
+  --muted: #434b58;
+  --line: rgba(18, 22, 29, 0.1);
+  --soft: rgba(255, 255, 255, 0.5);
+  --petrol: #12161d;
+  --petrol-ink: #12161d;
+  --petrol-soft: rgba(244, 194, 91, 0.35);
+  --brick: #a3321f;
+  --brick-ink: #a3321f;
   --lamp: #f4c25b;
+  --hero: #f4c25b;
+  --hero-ink: #2b1a02;
+  --hero-glow: rgba(244, 194, 91, 0.85);
+  --zone-lit: rgba(255, 214, 130, 0.35);
   /* Namen aus smarthome.tsx (LightSheet, LeaveButton) */
-  --panel: var(--card);
+  --panel: var(--strong);
   --text: var(--ink);
   --accent: var(--petrol);
-  --accent-text: #f4f7f6;
+  --accent-text: #faf3ec;
   --accent-soft: var(--petrol-soft);
   --go: var(--petrol);
   position: fixed;
@@ -28,9 +40,9 @@
   flex-direction: column;
   gap: calc(1.6 * var(--u));
   padding: calc(2.2 * var(--u)) calc(2.6 * var(--u)) calc(1.4 * var(--u));
-  background: var(--bg);
+  background: var(--blobs), var(--bg);
   color: var(--ink);
-  font-family: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  font-family: "Manrope Variable", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   user-select: none;
@@ -38,18 +50,50 @@
   overflow: hidden;
   transition: background-color 0.6s, color 0.6s;
 }
+/* Nacht: warmes Espresso */
 .k-root.dark {
-  --bg: #121416;
-  --card: #1c2022;
-  --ink: #e8e4dc;
-  --muted: #a39e95;
-  --line: #2a2f32;
-  --soft: #262b2e;
-  --petrol: #2a5257;
-  --petrol-ink: #8cc4c9;
-  --petrol-soft: #24393b;
-  --brick: #a83a32;
+  --bg: #1a1310;
+  --blobs: radial-gradient(44% 55% at 22% 30%, rgba(244, 194, 91, 0.13), transparent 70%),
+    radial-gradient(48% 65% at 92% 92%, rgba(120, 80, 60, 0.35), transparent 70%),
+    radial-gradient(40% 52% at 80% 6%, rgba(255, 240, 225, 0.06), transparent 70%);
+  --card: rgba(70, 54, 44, 0.5);
+  --strong: rgba(52, 40, 33, 0.96);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 26px 70px -24px rgba(0, 0, 0, 0.6);
+  --well-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  --ink: #faf3ec;
+  --muted: #c4b8ab;
+  --line: rgba(250, 243, 236, 0.12);
+  --soft: rgba(0, 0, 0, 0.22);
+  --petrol: #4a382d;
+  --petrol-ink: #faf3ec;
+  --petrol-soft: rgba(244, 194, 91, 0.25);
+  --brick: #a3321f;
   --brick-ink: #ec8c80;
+  --hero: #dcae52;
+  --hero-glow: rgba(220, 174, 82, 0.35);
+  --zone-lit: rgba(244, 194, 91, 0.16);
+}
+/* Glasflächen und eingelassene Mulden */
+.k-timer,
+.k-main,
+.k-tram-row,
+.k-heat,
+.k-light,
+.k-music,
+.k-tabs {
+  box-shadow: var(--glass-shadow);
+}
+.k-presets button,
+.k-btn:not(.primary),
+.k-card,
+.k-seg,
+.k-form input,
+.k-form textarea,
+.k-nav:not(.next),
+.k-chip.soft,
+.k-heat-row {
+  box-shadow: var(--well-shadow);
 }
 .k-root button {
   font: inherit;
@@ -169,7 +213,7 @@
   padding: 0 calc(1.8 * var(--u)) !important;
   border-radius: 999px;
   background: #f4f7f6 !important;
-  color: #2f5d62 !important;
+  color: var(--petrol) !important;
   font-size: calc(1.8 * var(--u)) !important;
   font-weight: 800;
 }
@@ -223,11 +267,10 @@
   min-width: 0;
 }
 .k-time {
-  font-size: calc(11.6 * var(--u));
+  font-size: calc(10.4 * var(--u));
   font-weight: 800;
-  font-stretch: 78%;
-  line-height: 0.85;
-  letter-spacing: -0.02em;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
 }
 .k-run-text small {
   font-size: calc(1.8 * var(--u));
@@ -249,7 +292,7 @@
 }
 .k-timer-actions .main {
   background: #f4f7f6 !important;
-  color: #2f5d62 !important;
+  color: var(--petrol) !important;
   font-weight: 800;
 }
 .k-presets {
@@ -637,31 +680,31 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* erste Zeile (701) groß in Petrol */
+/* erste Zeile (701) groß in Lampengelb wie „Jetzt los“ am Wandmonitor */
 .k-tram-row:first-child {
-  background: var(--petrol);
-  color: #f4f7f6;
+  background: var(--hero);
+  color: var(--hero-ink);
+  box-shadow: 0 14px 40px -12px var(--hero-glow), inset 0 1px 0 rgba(255, 255, 255, 0.55);
   padding: calc(2 * var(--u)) calc(2.4 * var(--u));
   flex-direction: column;
   align-items: flex-start;
   gap: calc(1 * var(--u));
 }
 .k-tram-row:first-child .k-line {
-  background: rgba(255, 248, 242, 0.92);
-  color: #2f5d62;
+  background: var(--hero-ink);
+  color: #fff6e3;
   font-size: calc(2.6 * var(--u));
 }
 .k-tram-row:first-child .k-tram-info b {
-  font-size: calc(8 * var(--u));
-  font-stretch: 78%;
-  line-height: 0.85;
-  letter-spacing: -0.01em;
+  font-size: calc(7.4 * var(--u));
+  line-height: 0.95;
+  letter-spacing: -0.045em;
 }
 .k-tram-row:first-child .k-tram-info b.hurry {
-  color: #ffe1d6;
+  color: var(--hero-ink);
 }
 .k-tram-row:first-child .k-tram-info span {
-  color: rgba(244, 247, 246, 0.85);
+  color: var(--hero-ink);
   font-size: calc(1.8 * var(--u));
   font-weight: 600;
   margin-top: calc(0.6 * var(--u));
@@ -701,10 +744,7 @@
   padding: 0 calc(1 * var(--u)) 0 calc(1.8 * var(--u));
 }
 .k-heat-row.here {
-  background: #f7eedc;
-}
-.k-root.dark .k-heat-row.here {
-  background: #3a3222;
+  background: var(--zone-lit);
 }
 .k-heat-name {
   display: flex;
@@ -823,8 +863,8 @@
 }
 
 .k-music {
-  background: var(--petrol);
-  color: #f4f7f6;
+  background: var(--card);
+  color: var(--ink);
   border-radius: calc(3.2 * var(--u));
   padding: calc(1.8 * var(--u)) calc(2.2 * var(--u));
   display: flex;
@@ -845,7 +885,7 @@
 }
 .k-music-name small {
   font-size: calc(1.5 * var(--u));
-  opacity: 0.8;
+  color: var(--muted);
 }
 .k-music-name b {
   font-size: calc(2.6 * var(--u));
@@ -858,7 +898,8 @@
   height: max(48px, calc(5.6 * var(--u)));
   flex: none;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16) !important;
+  background: var(--soft) !important;
+  box-shadow: var(--well-shadow);
   font-size: calc(2.2 * var(--u)) !important;
   font-weight: 700;
   display: flex;
@@ -868,8 +909,9 @@
 .k-music button.main {
   width: calc(6.8 * var(--u));
   height: calc(6.8 * var(--u));
-  background: #f4f7f6 !important;
-  color: #2f5d62 !important;
+  background: var(--ink) !important;
+  color: var(--bg) !important;
+  box-shadow: 0 8px 16px -8px rgba(18, 22, 29, 0.5);
 }
 .k-music button.main svg {
   width: 40%;
@@ -879,14 +921,15 @@
   flex: 1;
   height: calc(1 * var(--u));
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--soft);
+  box-shadow: var(--well-shadow);
   overflow: hidden;
 }
 .k-vol i {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: #f4f7f6;
+  background: var(--ink);
 }
 .k-vol-no {
   min-width: calc(3 * var(--u));
@@ -914,17 +957,17 @@
 }
 .k-side > .b-leave-btn.done {
   background: var(--petrol);
-  color: #f4f7f6;
+  color: #faf3ec;
 }
 .k-clock {
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  font-size: calc(14 * var(--u));
+  font-size: calc(12.4 * var(--u));
   font-weight: 800;
-  font-stretch: 78%;
-  line-height: 0.9;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
 }
 .k-clock small {
   font-size: calc(2.4 * var(--u));
@@ -932,9 +975,34 @@
   font-stretch: 100%;
   color: var(--muted);
 }
-/* Dimm-Dialog aus smarthome.tsx */
+/* Dimm-Dialog aus smarthome.tsx: kräftiges Glas, ohne Unschärfe */
+.k-root .b-sheet-backdrop {
+  background: rgba(40, 24, 14, 0.25);
+}
 .k-root .b-sheet {
   font-family: inherit;
+  background: var(--strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 40px 90px -20px rgba(40, 20, 10, 0.5);
+}
+.k-root .b-sheet-x,
+.k-root .b-sheet-actions button,
+.k-root .b-levels button {
+  background: var(--soft);
+  box-shadow: var(--well-shadow);
+}
+.k-root .b-sheet-actions button {
+  border-radius: 999px;
+  font-weight: 800;
+}
+.k-root .b-sheet-actions button:last-child,
+.k-root .b-sheet-actions button.primary {
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: none;
+}
+.k-root .b-levels button.active {
+  background: var(--lamp);
+  color: var(--hero-ink);
 }
 
 /* ---------- Fußzeile ---------- */
