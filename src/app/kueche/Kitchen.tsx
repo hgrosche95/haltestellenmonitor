@@ -11,6 +11,7 @@ import type { ClimateResponse, ClimateRoom, DeparturesResponse } from "@/lib/typ
 import type { Recipe } from "@/lib/recipes";
 import { findDurations } from "@/lib/durations";
 import { useSmartHome, type SmartHome } from "../smarthome";
+import { useDeployReload } from "../useDeployReload";
 
 /* ------------------------------------------------------------------ */
 /* Timer                                                               */
@@ -553,6 +554,9 @@ export function Kitchen() {
   const running = timers
     .map((t, i) => ({ t, i, left: remaining(t, now) }))
     .filter((x) => x.t.endsAt !== null || x.t.left > 0);
+
+  // neues Deployment: nur neu laden, wenn kein Timer läuft, kein Rezept offen ist und 10 min niemand getippt hat
+  useDeployReload(() => running.length === 0 && view.kind === "list" && Date.now() - touched > 10 * 60_000);
 
   const date = new Date(now);
   const night = date.getHours() >= 20 || date.getHours() < 7;
