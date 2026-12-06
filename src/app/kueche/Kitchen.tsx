@@ -7,12 +7,14 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { HERO } from "@/config";
 import type { ClimateResponse, ClimateRoom, DeparturesResponse } from "@/lib/types";
 import type { Recipe } from "@/lib/recipes";
 import { findDurations } from "@/lib/durations";
 import { LeaveButton, LightSheet, XIcon, useLongPress, usePendingAction, useSmartHome, type SmartDevice, type SmartHome } from "../smarthome";
 import { useDeployReload } from "../useDeployReload";
+import { RoomSheet } from "../designs";
 
 /* ------------------------------------------------------------------ */
 /* Timer                                                               */
@@ -480,6 +482,7 @@ function useClimate() {
 function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
   const [pending, setPending] = useState<Record<number, number | null>>({});
   const [error, setError] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const timers = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
   const rooms = climate.data?.rooms ?? [];
   if (!climate.data?.configured || !rooms.length) return null;
@@ -524,7 +527,9 @@ function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
         return (
           <div key={r.name} className={`k-heat-row${r.heatingPower > 0 ? " on" : ""}${/küche/i.test(r.name) ? " here" : ""}`}>
             <span className="k-heat-name">
-              <b>{r.name}</b>
+              <button className="k-heat-open" onClick={() => setOpen(r.name)} aria-label={`${r.name} einstellen`}>
+                {r.name}
+              </button>
               {r.manual && pending[r.id!] === undefined ? (
                 <button className="k-heat-auto" onClick={() => send(r, { action: "resume" })}>
                   {r.heatingPower > 0 ? "heizt · " : ""}manuell · ↺ Zeitplan
@@ -537,14 +542,34 @@ function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
             <button onClick={() => change(r, -0.5)} disabled={target === null}>
               −
             </button>
-            <span className={`k-heat-target${r.id !== undefined && pending[r.id] !== undefined ? " pending" : ""}`}>
+            <button
+              className={`k-heat-target${r.id !== undefined && pending[r.id] !== undefined ? " pending" : ""}`}
+              onClick={() => setOpen(r.name)}
+              aria-label={`${r.name}: Soll ${target === null ? "aus" : `${target} Grad`}, einstellen`}
+            >
               {target === null ? "aus" : `${String(target).replace(".", ",")}°`}
-            </span>
+            </button>
             <button onClick={() => change(r, 0.5)}>+</button>
           </div>
         );
       })}
       {error && <div className="k-error">tado nicht erreichbar</div>}
+      {(() => {
+        const room = open ? rooms.find((x) => x.name === open) : undefined;
+        // über allen Spalten zeigen (die Spalten bilden eigene Ebenen)
+        const host = typeof document !== "undefined" ? document.querySelector(".k-root") : null;
+        return room && host ? createPortal(
+          <RoomSheet
+            room={room}
+            onClose={() => setOpen(null)}
+            onDone={() => {
+              setOpen(null);
+              climate.load();
+            }}
+          />,
+          host,
+        ) : null;
+      })()}
     </div>
   );
 }

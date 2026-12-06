@@ -51,6 +51,9 @@
   transition: background-color 0.6s, color 0.6s;
 }
 /* Nacht: warmes Espresso */
+.k-root.dark .b-sheet {
+  background: #2e231d;
+}
 .k-root.dark {
   --bg: #1a1310;
   --blobs: radial-gradient(44% 55% at 22% 30%, rgba(244, 194, 91, 0.13), transparent 70%),
@@ -736,7 +739,7 @@
   min-height: 0;
   max-height: calc(11 * var(--u));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto calc(6.4 * var(--u)) calc(7.6 * var(--u)) calc(6.4 * var(--u));
+  grid-template-columns: minmax(0, 1fr) auto calc(7.4 * var(--u)) calc(8.4 * var(--u)) calc(7.4 * var(--u));
   align-items: center;
   gap: calc(1 * var(--u));
   background: var(--soft);
@@ -752,8 +755,17 @@
   align-items: flex-start;
   min-width: 0;
 }
-.k-heat-name b {
-  font-size: calc(2.1 * var(--u));
+.k-heat-open {
+  font-size: calc(2.3 * var(--u)) !important;
+  font-weight: 800 !important;
+  min-height: 44px;
+  margin: -8px 0 !important;
+  padding: 0 !important;
+  text-align: left;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .k-heat-name small,
 .k-heat-auto {
@@ -780,17 +792,21 @@
   font-weight: 800;
   font-stretch: 85%;
 }
-.k-heat-row > button {
-  height: max(44px, calc(5.2 * var(--u)));
+.k-heat-row > button:not(.k-heat-target) {
+  height: max(48px, calc(6.6 * var(--u)));
   border-radius: calc(1.6 * var(--u));
   background: var(--card) !important;
-  font-size: calc(2.8 * var(--u)) !important;
+  font-size: calc(3.4 * var(--u)) !important;
   font-weight: 700;
 }
 .k-heat-target {
+  height: max(48px, calc(6.6 * var(--u)));
   text-align: center;
-  font-size: calc(2.2 * var(--u));
-  font-weight: 800;
+  font-size: calc(3 * var(--u)) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em;
+  padding: 0 !important;
+  border-radius: calc(1.6 * var(--u));
 }
 .k-heat-row.on .k-heat-target {
   color: var(--brick-ink);
@@ -977,11 +993,11 @@
 }
 /* Dimm-Dialog aus smarthome.tsx: kräftiges Glas, ohne Unschärfe */
 .k-root .b-sheet-backdrop {
-  background: rgba(40, 24, 14, 0.25);
+  background: rgba(40, 24, 14, 0.4);
 }
 .k-root .b-sheet {
   font-family: inherit;
-  background: var(--strong);
+  background: #f6efe7;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 40px 90px -20px rgba(40, 20, 10, 0.5);
 }
 .k-root .b-sheet-x,
@@ -994,7 +1010,6 @@
   border-radius: 999px;
   font-weight: 800;
 }
-.k-root .b-sheet-actions button:last-child,
 .k-root .b-sheet-actions button.primary {
   background: var(--ink);
   color: var(--bg);
@@ -1113,4 +1128,36 @@
     animation-duration: 0.01s !important;
     animation-iteration-count: 1 !important;
   }
+}
+
+/* Raumfenster (Heizung) in der Küche: groß bedienbar */
+.k-root .b-sheet-dial > button {
+  width: calc(11 * var(--u));
+  height: calc(11 * var(--u));
+  background: var(--soft);
+  box-shadow: var(--well-shadow);
+  font-size: calc(5.4 * var(--u));
+}
+.k-root .b-sheet-target span {
+  font-size: calc(9.6 * var(--u));
+}
+.k-root .b-sheet-target small {
+  font-size: calc(1.8 * var(--u));
+}
+.k-root .b-sheet-head b {
+  font-size: calc(3.2 * var(--u));
+}
+.k-root .b-sheet-head span {
+  font-size: calc(1.9 * var(--u));
+}
+.k-root .b-sheet-actions button {
+  min-height: max(52px, calc(7 * var(--u)));
+  font-size: calc(2.1 * var(--u));
+}
+.k-root .b-sheet-x {
+  width: max(48px, calc(5.6 * var(--u)));
+  height: max(48px, calc(5.6 * var(--u)));
+}
+.k-root .b-sheet-note {
+  font-size: calc(1.5 * var(--u));
 }
