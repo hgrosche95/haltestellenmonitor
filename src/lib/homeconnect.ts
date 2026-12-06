@@ -277,3 +277,33 @@ export async function getDishwasher(): Promise<DishwasherResponse> {
     throw e;
   }
 }
+
+/** TEST: Ereignisstrom kurz mithören und roh zurückgeben (prüft, ob offene Hinweise beim Verbinden kommen) */
+export async function listenEventsRaw(seconds: number): Promise<string> {
+  const haId = (await db().get<string>(K.haId)) ?? (await dishwasherId())?.haId;
+  if (!haId) throw new Error("Keine Spülmaschine gefunden");
+  const token = await accessToken();
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), seconds * 1000);
+  let out = "";
+  try {
+    const res = await fetch(`${BASE}/api/homeappliances/${haId}/events`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
+      cache: "no-store",
+      signal: ctrl.signal,
+    });
+    out += `HTTP ${res.status}\n`;
+    const reader = res.body?.getReader();
+    const dec = new TextDecoder();
+    while (reader) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      out += dec.decode(value, { stream: true });
+    }
+  } catch (e) {
+    if ((e as Error).name !== "AbortError") out += `\nFehler: ${(e as Error).message}`;
+  } finally {
+    clearTimeout(timer);
+  }
+  return out;
+}
