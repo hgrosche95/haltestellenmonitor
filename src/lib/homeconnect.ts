@@ -19,6 +19,8 @@ const K = {
   haId: "hc:haId",
   cache: "hc:dishwasher:v1",
   done: "hc:doneAt",
+  ran: "hc:ran",
+  doneDoor: "hc:doneDoor",
   budget: (day: string) => `hc:budget:${day}`,
 };
 
@@ -203,7 +205,17 @@ async function fetchDishwasher(): Promise<DishwasherResponse> {
   if (!app) return { ...base, error: "Keine Spülmaschine im Home-Connect-Konto gefunden" };
 
   let doneAt = (await s.get<string>(K.done)) ?? undefined;
-  if (!app.connected) return { ...base, connected: false, state: "off", doneAt };
+  // Siemens meldet „Fertig“ oft nur kurz und geht dann auf „Bereit“ oder schaltet ab.
+  // Darum merken wir uns, dass sie lief, und werten das Ende selbst.
+  const ran = Boolean(await s.get<string>(K.ran));
+  if (!app.connected) {
+    if (ran && !doneAt) {
+      doneAt = now;
+      await s.set(K.done, doneAt, { ex: 24 * 3600 });
+    }
+    await s.del(K.ran);
+    return { ...base, connected: false, state: "off", doneAt };
+  }
 
   const status = await api(`/api/homeappliances/${app.haId}/status`);
   const items: any[] = status?.status ?? [];
@@ -226,12 +238,22 @@ async function fetchDishwasher(): Promise<DishwasherResponse> {
     }
   }
 
-  // „fertig – ausräumen“ merken, bis die Tür einmal offen war
-  if (state === "finished" && !doneAt) doneAt = now;
-  if (door === "Open" || state === "running" || state === "delayed") doneAt = undefined;
+  const busy = state === "running" || state === "paused" || state === "delayed";
+  const ended = state === "finished" || (ran && (state === "ready" || state === "off"));
+  if (busy) await s.set(K.ran, now, { ex: 12 * 3600 });
+  else if (ran && ended) await s.del(K.ran);
+  // „fertig – ausräumen“, bis sich die Tür danach einmal ändert
+  // (Siemens öffnet sie am Ende teils selbst: dann zählt erst das Schließen)
+  const doneDoor = (await s.get<string>(K.doneDoor)) ?? undefined;
+  if (ended && !doneAt) {
+    doneAt = now;
+    await s.set(K.doneDoor, door ?? "", { ex: 24 * 3600 });
+  } else if (doneAt && doneDoor !== undefined && door && door !== doneDoor) doneAt = undefined;
+  else if (doneAt && doneDoor === undefined && door === "Open") doneAt = undefined;
+  if (busy) doneAt = undefined;
   if (doneAt && Date.now() - Date.parse(doneAt) > 24 * 3_600_000) doneAt = undefined;
   if (doneAt) await s.set(K.done, doneAt, { ex: 24 * 3600 });
-  else await s.del(K.done);
+  else await Promise.all([s.del(K.done), s.del(K.doneDoor)]);
   out.doneAt = doneAt;
   return out;
 }
