@@ -388,6 +388,25 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
 /* ------------------------------------------------------------------ */
 /* Rechte Spalte                                                       */
 
+/** Hinweise der Spülmaschine (Salz, Klarspüler) – alle 5 Minuten */
+function useDishHints() {
+  const [hints, setHints] = useState<string[]>([]);
+  useEffect(() => {
+    // ?dw=… reicht den Testzustand an die API weiter (nur mit Beispieldaten wirksam)
+    const dw = new URLSearchParams(location.search).get("dw");
+    const url = dw ? `/api/dishwasher?dw=${encodeURIComponent(dw)}` : "/api/dishwasher";
+    const load = () =>
+      fetch(url, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d && setHints(Array.isArray(d.hints) ? d.hints : []))
+        .catch(() => {});
+    load();
+    const id = setInterval(load, 5 * 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return hints;
+}
+
 function useNext701() {
   const [data, setData] = useState<DeparturesResponse | null>(null);
   useEffect(() => {
@@ -628,6 +647,7 @@ export function Kitchen() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [view, setView] = useState<{ kind: "list" } | { kind: "new" } | { kind: "recipe"; r: Recipe }>({ kind: "list" });
   const departures = useNext701();
+  const dishHints = useDishHints();
   const climate = useClimate();
   const home = useSmartHome();
 
@@ -729,6 +749,11 @@ export function Kitchen() {
           {running.map((x) => (
             <span key={x.i} className={`k-tab-timer${x.left <= 0 ? " ring" : ""}`}>
               {x.t.label || `Timer ${x.i + 1}`} {x.left <= 0 ? "fertig!" : `${x.t.endsAt === null ? "⏸ " : ""}${fmt(x.left)}`}
+            </span>
+          ))}
+          {dishHints.map((h) => (
+            <span key={h} className="k-foot-hint">
+              Spülmaschine: {h}
             </span>
           ))}
         </span>

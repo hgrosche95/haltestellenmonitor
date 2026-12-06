@@ -21,6 +21,8 @@ const K = {
   done: "hc:doneAt",
   ran: "hc:ran",
   doneDoor: "hc:doneDoor",
+  hints: "hc:hints",
+  hintsAt: "hc:hintsAt",
   budget: (day: string) => `hc:budget:${day}`,
 };
 
@@ -214,7 +216,7 @@ async function fetchDishwasher(): Promise<DishwasherResponse> {
       await s.set(K.done, doneAt, { ex: 24 * 3600 });
     }
     await s.del(K.ran);
-    return { ...base, connected: false, state: "off", doneAt };
+    return { ...base, connected: false, state: "off", doneAt, hints: (await s.get<string[]>(K.hints)) ?? [] };
   }
 
   const status = await api(`/api/homeappliances/${app.haId}/status`);
@@ -255,7 +257,83 @@ async function fetchDishwasher(): Promise<DishwasherResponse> {
   if (doneAt) await s.set(K.done, doneAt, { ex: 24 * 3600 });
   else await Promise.all([s.del(K.done), s.del(K.doneDoor)]);
   out.doneAt = doneAt;
+  out.hints = await readHints(app.haId).catch(() => []);
   return out;
+}
+
+/* ---------------- Hinweise (Salz, Klarspüler) ---------------- */
+
+const HINTS: Record<string, string> = {
+  SaltNearlyEmpty: "Salz nachfüllen",
+  RinseAidNearlyEmpty: "Klarspüler nachfüllen",
+  MachineCareReminder: "Maschinenpflege fällig",
+};
+const HINT_EVERY_MS = 30 * 60_000;
+
+/**
+ * Salz und Klarspüler gibt es nur als Ereignis, nicht als abfragbaren Status.
+ * Beim Verbinden schickt Home Connect aber alle noch offenen Hinweise einmal mit.
+ * Darum hören wir alle 30 Minuten ein paar Sekunden in den Ereignisstrom.
+ */
+async function readHints(haId: string): Promise<string[]> {
+  const s = db();
+  const at = await s.get<string>(K.hintsAt);
+  const saved = (await s.get<string[]>(K.hints)) ?? [];
+  if (at && Date.now() - Date.parse(at) < HINT_EVERY_MS) return saved;
+
+  const key = K.budget(today());
+  if ((await s.incr(key)) > HOME_CONNECT.dailyBudget) return saved;
+  const token = await accessToken();
+  const ctrl = new AbortController();
+  let timer = setTimeout(() => ctrl.abort(), 5000);
+  const found = new Set<string>();
+  let buf = "";
+  let complete = false;
+  const parse = (block: string) => {
+    if (!/^event:\s*EVENT/m.test(block)) return false;
+    try {
+      for (const it of JSON.parse(block.match(/^data:(.*)$/m)?.[1] ?? "{}").items ?? []) {
+        const label = HINTS[String(it.key).split(".").pop() ?? ""];
+        if (label && String(it.value).endsWith(".Present")) found.add(label);
+      }
+    } catch {}
+    return true;
+  };
+  try {
+    const res = await fetch(`${BASE}/api/homeappliances/${haId}/events`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
+      cache: "no-store",
+      signal: ctrl.signal,
+    });
+    if (!res.ok || !res.body) return saved;
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    complete = true; // bis 5 s nichts kommt, heißt: keine offenen Hinweise
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true }).replace(/\r/g, "");
+      let cut: number;
+      while ((cut = buf.indexOf("\n\n")) >= 0) {
+        const block = buf.slice(0, cut);
+        buf = buf.slice(cut + 2);
+        if (!parse(block)) continue;
+        // nach dem ersten Hinweis nur noch kurz auf weitere warten
+        clearTimeout(timer);
+        timer = setTimeout(() => ctrl.abort(), 1500);
+      }
+    }
+  } catch (e) {
+    if ((e as Error).name !== "AbortError") complete = false;
+  } finally {
+    clearTimeout(timer);
+  }
+  parse(buf);
+  if (!complete) return saved;
+  const hints = [...found];
+  await s.set(K.hints, hints);
+  await s.set(K.hintsAt, new Date().toISOString());
+  return hints;
 }
 
 /** Zustand mit Server-Cache (läuft: 2 min, sonst 10 min) */
@@ -278,32 +356,3 @@ export async function getDishwasher(): Promise<DishwasherResponse> {
   }
 }
 
-/** TEST: Ereignisstrom kurz mithören und roh zurückgeben (prüft, ob offene Hinweise beim Verbinden kommen) */
-export async function listenEventsRaw(seconds: number): Promise<string> {
-  const haId = (await db().get<string>(K.haId)) ?? (await dishwasherId())?.haId;
-  if (!haId) throw new Error("Keine Spülmaschine gefunden");
-  const token = await accessToken();
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), seconds * 1000);
-  let out = "";
-  try {
-    const res = await fetch(`${BASE}/api/homeappliances/${haId}/events`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
-      cache: "no-store",
-      signal: ctrl.signal,
-    });
-    out += `HTTP ${res.status}\n`;
-    const reader = res.body?.getReader();
-    const dec = new TextDecoder();
-    while (reader) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      out += dec.decode(value, { stream: true });
-    }
-  } catch (e) {
-    if ((e as Error).name !== "AbortError") out += `\nFehler: ${(e as Error).message}`;
-  } finally {
-    clearTimeout(timer);
-  }
-  return out;
-}
