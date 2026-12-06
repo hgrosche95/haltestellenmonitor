@@ -418,7 +418,6 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
               {heating.length ? `${listDe(heating)} ${heating.length > 1 ? "heizen" : "heizt"}.` : "Gerade heizt nichts."}
               {paused.map((r) => ` ${r.name}: ${r.note}.`).join("")}
             </p>
-            <span className="w-heat-hint">Raum im Grundriss antippen zum Einstellen.</span>
             <div className="w-heat-actions">
               <ClimateAllButtons rooms={rooms} onDone={() => vm.reloadClimate?.()} />
             </div>

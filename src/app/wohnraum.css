@@ -1117,6 +1117,10 @@
   color: var(--muted);
 }
 .w-heat p {
+  /* Text darf bei wenig Platz gekürzt werden, die Knöpfe bleiben immer im Rahmen */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
   margin: 0;
   font-size: calc(var(--u) * 1.75);
   font-weight: 700;
@@ -1124,13 +1128,10 @@
   text-wrap: balance;
 }
 .w-heat-actions {
+  flex: none;
   margin-top: auto;
   display: flex;
   gap: calc(var(--u) * 0.7);
-}
-.w-heat-hint {
-  font-size: calc(var(--u) * 1.25);
-  color: var(--muted);
 }
 .w-heat-actions button {
   flex: 1;
