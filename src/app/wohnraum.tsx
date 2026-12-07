@@ -553,7 +553,9 @@ function DishwasherPills({ dw }: { dw: DishwasherResponse }) {
 /** Zuhause: Karte, solange sie läuft, fertig ist oder etwas fehlt */
 function DishwasherCard({ dw, now }: { dw: DishwasherResponse; now: number }) {
   const done = dwDone(dw);
-  const busy = dw.state === "running" || dw.state === "paused" || dw.state === "delayed";
+  // Stand älter als 20 min (Tablet offline o. Ä.): nicht mehr als „läuft“ zeigen
+  const fresh = now - Date.parse(dw.updatedAt) < 20 * 60_000;
+  const busy = fresh && (dw.state === "running" || dw.state === "paused" || dw.state === "delayed");
   if (!done && !busy && dw.state !== "action" && dw.state !== "error" && dw.hints.length === 0) return null;
 
   // Restzeit seit der letzten Abfrage weiterzählen

@@ -104,5 +104,8 @@ export interface DishwasherResponse {
   doneAt?: string;
   /** z. B. „Salz nachfüllen“ (nur wenn Home Connect es liefert) */
   hints: string[];
+  /** wann Salz/Klarspüler zuletzt bei Home Connect nachgesehen wurde, und was dort stand */
+  hintsCheckedAt?: string;
+  hintEvents?: { key: string; value: string }[];
   error?: string;
 }

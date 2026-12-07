@@ -23,6 +23,7 @@ const K = {
   doneDoor: "hc:doneDoor",
   hints: "hc:hints",
   hintsAt: "hc:hintsAt",
+  hintEvents: "hc:hintEvents",
   budget: (day: string) => `hc:budget:${day}`,
 };
 
@@ -234,9 +235,8 @@ async function fetchDishwasher(): Promise<DishwasherResponse> {
       out.remainingSec = val(opts, "BSH.Common.Option.RemainingProgramTime");
       out.progress = val(opts, "BSH.Common.Option.ProgramProgress");
       out.startInSec = val(opts, "BSH.Common.Option.StartInRelative");
-    } catch (e) {
-      // 404 = gerade kein aktives Programm (z. B. kurz nach dem Ende)
-      if (!(e instanceof ApiError && e.status === 404)) throw e;
+    } catch {
+      // 404/409 = gerade kein aktives Programm (z. B. kurz nach dem Ende) – Zustand trotzdem melden
     }
   }
 
@@ -258,6 +258,8 @@ async function fetchDishwasher(): Promise<DishwasherResponse> {
   else await Promise.all([s.del(K.done), s.del(K.doneDoor)]);
   out.doneAt = doneAt;
   out.hints = await readHints(app.haId).catch(() => []);
+  out.hintsCheckedAt = (await s.get<string>(K.hintsAt)) ?? undefined;
+  out.hintEvents = (await s.get<{ key: string; value: string }[]>(K.hintEvents)) ?? undefined;
   return out;
 }
 
@@ -287,12 +289,14 @@ async function readHints(haId: string): Promise<string[]> {
   const ctrl = new AbortController();
   let timer = setTimeout(() => ctrl.abort(), 5000);
   const found = new Set<string>();
+  const raw: { key: string; value: string }[] = [];
   let buf = "";
   let complete = false;
   const parse = (block: string) => {
     if (!/^event:\s*EVENT/m.test(block)) return false;
     try {
       for (const it of JSON.parse(block.match(/^data:(.*)$/m)?.[1] ?? "{}").items ?? []) {
+        raw.push({ key: String(it.key).split(".").pop() ?? "", value: String(it.value).split(".").pop() ?? "" });
         const label = HINTS[String(it.key).split(".").pop() ?? ""];
         if (label && String(it.value).endsWith(".Present")) found.add(label);
       }
@@ -333,6 +337,7 @@ async function readHints(haId: string): Promise<string[]> {
   const hints = [...found];
   await s.set(K.hints, hints);
   await s.set(K.hintsAt, new Date().toISOString());
+  await s.set(K.hintEvents, raw);
   return hints;
 }
 
@@ -351,7 +356,15 @@ export async function getDishwasher(): Promise<DishwasherResponse> {
     return body;
   } catch (e) {
     if (e instanceof HomeConnectNotConnected) throw e;
-    if (cached) return { ...cached, error: String((e as Error).message ?? e) };
+    if (cached) {
+      const error = String((e as Error).message ?? e);
+      // alter Stand darf nicht ewig „läuft“ zeigen
+      if (Date.now() - Date.parse(cached.updatedAt) > 15 * 60_000) {
+        const { program: _p, remainingSec: _r, progress: _g, startInSec: _s, ...rest } = cached;
+        return { ...rest, state: "unknown", error };
+      }
+      return { ...cached, error };
+    }
     throw e;
   }
 }
