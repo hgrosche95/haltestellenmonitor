@@ -1161,3 +1161,50 @@
 .k-root .b-sheet-note {
   font-size: calc(1.5 * var(--u));
 }
+
+/* Symbole in den Musik-Knöpfen */
+.k-music-top button:not(.main) svg {
+  width: 42%;
+  height: 42%;
+}
+
+/* Übergänge: nur Deckkraft und Verschieben (leicht für den Fire HD 8) */
+@keyframes k-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes k-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+.k-root .b-sheet-backdrop {
+  animation: k-fade-in 0.18s ease-out;
+}
+.k-root .b-sheet {
+  animation: k-rise-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.k-foot-hint,
+.k-tab-timer {
+  animation: k-rise-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.k-light,
+.k-heat-row > button,
+.k-presets button {
+  transition: background-color 0.25s, color 0.25s, box-shadow 0.25s, transform 0.12s;
+}
+.k-light:active,
+.k-heat-row > button:active,
+.k-presets button:active {
+  transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-root *,
+  .k-root *::before,
+  .k-root *::after {
+    transition-duration: 0.01s !important;
+    animation-duration: 0.01s !important;
+  }
+}

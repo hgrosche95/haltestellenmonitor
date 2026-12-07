@@ -15,6 +15,7 @@ import { findDurations } from "@/lib/durations";
 import { LeaveButton, LightSheet, XIcon, useLongPress, usePendingAction, useSmartHome, type SmartDevice, type SmartHome } from "../smarthome";
 import { useDeployReload } from "../useDeployReload";
 import { RoomSheet } from "../designs";
+import { LampIcon, NextIcon, PrevIcon } from "../icons";
 
 /* ------------------------------------------------------------------ */
 /* Timer                                                               */
@@ -587,7 +588,7 @@ function Music({ home }: { home: SmartHome }) {
           <b>{sp.name}</b>
         </span>
         <button aria-label="Zurück" onClick={() => b.skip?.(sp.id, -1)}>
-          ⏮
+          <PrevIcon />
         </button>
         <button className="main" aria-label={sp.playing ? "Pause" : "Abspielen"} onClick={() => b.setPlaying?.(sp.id, !sp.playing)}>
           <svg viewBox="0 0 24 24" aria-hidden>
@@ -595,7 +596,7 @@ function Music({ home }: { home: SmartHome }) {
           </svg>
         </button>
         <button aria-label="Weiter" onClick={() => b.skip?.(sp.id, 1)}>
-          ⏭
+          <NextIcon />
         </button>
       </div>
       <div className="k-music-row">
@@ -638,23 +639,9 @@ function Lights({ home }: { home: SmartHome }) {
 
 function LightTile({ d, onToggle, onLong }: { d: SmartDevice; onToggle: () => void; onLong: () => void }) {
   const press = useLongPress(onToggle, onLong);
-  const strip = /led|leiste|strip/i.test(d.name);
   return (
     <button className={`k-light${d.on ? " on" : ""}`} {...press}>
-      <svg viewBox="0 0 24 24" aria-hidden>
-        {strip ? (
-          <>
-            <rect x="3" y="9" width="18" height="6" rx="2" />
-            <path d="M7 12h.01M12 12h.01M17 12h.01" />
-          </>
-        ) : (
-          <>
-            <path d="M12 3v5" />
-            <path d="M5 15a7 7 0 0 1 14 0z" />
-            <path d="M10 18h4" />
-          </>
-        )}
-      </svg>
+      <LampIcon name={d.name} />
       <span>
         {d.room && <small>{d.room}</small>}
         <b>{d.name}</b>
@@ -773,7 +760,7 @@ export function Kitchen() {
           {clock(now)}
           {running.map((x) => (
             <span key={x.i} className={`k-tab-timer${x.left <= 0 ? " ring" : ""}`}>
-              {x.t.label || `Timer ${x.i + 1}`} {x.left <= 0 ? "fertig!" : `${x.t.endsAt === null ? "⏸ " : ""}${fmt(x.left)}`}
+              {x.t.label || `Timer ${x.i + 1}`} {x.left <= 0 ? "fertig!" : `${x.t.endsAt === null ? "Pause · " : ""}${fmt(x.left)}`}
             </span>
           ))}
           {dishHints.map((h) => (

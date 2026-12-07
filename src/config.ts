@@ -260,8 +260,8 @@ export const FLOOR_PLAN = {
   ],
   lamps: [
     // match: Teile des Gerätenamens aus Google Home (klein geschrieben)
-    { match: ["decke", "wohnzimmer lampe", "wohnzimmerlampe"], x: 1214, y: 300, icon: "pendant" as const },
-    { match: ["led", "leiste", "strip"], x: 1365, y: 260, icon: "strip" as const },
+    { match: ["decke", "wohnzimmer lampe", "wohnzimmerlampe"], room: "Wohnzimmer", x: 1214, y: 300, icon: "pendant" as const },
+    { match: ["led", "leiste", "strip"], room: "Wohnzimmer", x: 1365, y: 260, icon: "strip" as const },
   ],
   radiators: [
     { room: "Büro", x: 812, y: 194, w: 110, h: 16 },

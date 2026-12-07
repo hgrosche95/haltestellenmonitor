@@ -17,13 +17,13 @@ import {
   groupEvents,
   prepare,
   rainSummary,
-  RoomSheet,
   weatherWord,
   weekday,
   type Dep,
   type ViewModel,
 } from "./designs";
 import { LeaveButton, LightSheet, statusNote, useLongPress, useSmartHome, type SmartDevice, type SmartHome } from "./smarthome";
+import { DishIcon, DropIcon, LampIcon, PendantIcon, RadiatorIcon, ScheduleIcon, StripIcon, WindowIcon } from "./icons";
 
 /* ---------------- Seitenwechsel ---------------- */
 
@@ -376,7 +376,7 @@ function RainDay({ w, now, threshold, fallback }: { w: WeatherResponse; now: num
 /* ---------------- Zuhause ---------------- */
 
 function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | null; nav: React.ReactNode; style?: React.CSSProperties }) {
-  const [openRoom, setOpenRoom] = useState<ClimateRoom | null>(null);
+  const [openRoom, setOpenRoom] = useState<string | null>(null);
   const [openLamp, setOpenLamp] = useState<SmartDevice | null>(null);
   const rooms = vm.climate?.rooms ?? [];
   const lights = home?.state.devices.filter((d) => d.kind !== "speaker") ?? [];
@@ -398,7 +398,7 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
           <FloorPlan
             rooms={rooms}
             lights={lights}
-            onRoom={(r) => r.id !== undefined && setOpenRoom(r)}
+            onRoom={(name) => setOpenRoom(name)}
             onToggle={(d) => setOpenLamp(d)}
             onLong={(d) => home?.bridge.setOn(d.id, !d.on)}
           />
@@ -440,13 +440,15 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
       </footer>
 
       {openRoom && (
-        <RoomSheet
-          room={openRoom}
+        <RoomWindow
+          zone={openRoom}
+          room={rooms.find((r) => r.name.toLowerCase() === openRoom.toLowerCase())}
+          lamps={lampsIn(openRoom, lights)}
+          home={home}
+          dw={/küche/i.test(openRoom) ? vm.dishwasher : null}
+          now={vm.now}
           onClose={() => setOpenRoom(null)}
-          onDone={() => {
-            setOpenRoom(null);
-            vm.reloadClimate?.();
-          }}
+          onClimate={() => vm.reloadClimate?.()}
         />
       )}
       {openLamp && home && (
@@ -607,16 +609,6 @@ function DishwasherCard({ dw, now }: { dw: DishwasherResponse; now: number }) {
   );
 }
 
-function DishIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <rect x="4" y="3" width="16" height="18" rx="2.5" />
-      <path d="M4 8h16M7.5 5.5h.01M10.5 5.5h.01" />
-      <circle cx="12" cy="14.5" r="3.2" />
-    </svg>
-  );
-}
-
 /* ---------------- Grundriss ---------------- */
 
 // Raster der Floorplanner-Vorlage (Pixel des Screenshots)
@@ -635,7 +627,7 @@ function FloorPlan({
 }: {
   rooms: ClimateRoom[];
   lights: SmartDevice[];
-  onRoom: (r: ClimateRoom) => void;
+  onRoom: (zone: string) => void;
   onToggle: (d: SmartDevice) => void;
   onLong: (d: SmartDevice) => void;
 }) {
@@ -704,8 +696,7 @@ function FloorPlan({
             key={z.room}
             className={`w-zone-label${r && r.heatingPower > 0 ? " hot" : ""}${r?.note || r?.target === undefined ? " idle" : ""}`}
             style={at(z.x, z.y)}
-            onClick={() => r && onRoom(r)}
-            disabled={!r}
+            onClick={() => onRoom(z.room)}
           >
             <span>{z.label}</span>
             {r && <b>{Number.isFinite(r.temperature) ? `${r.temperature.toFixed(1).replace(".", ",")}°` : "–"}</b>}
@@ -752,24 +743,261 @@ function Lamp({
   const label = d.on ? (d.dimmable && d.level !== null ? `${d.name} · ${d.level} %` : d.name) : d.name;
   return (
     <button type="button" className={`w-lamp${d.on ? " on" : ""}${style ? "" : " inline"}`} style={style} aria-label={label} {...press}>
-      <span className="w-lamp-dot">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-          {icon === "strip" ? (
-            <>
-              <rect x="3" y="9" width="18" height="6" rx="2" />
-              <path d="M7 12h.01M12 12h.01M17 12h.01" />
-            </>
-          ) : (
-            <>
-              <path d="M12 3v5" />
-              <path d="M5 15a7 7 0 0 1 14 0z" />
-              <path d="M10 18h4" />
-            </>
-          )}
-        </svg>
-      </span>
+      <span className="w-lamp-dot">{icon === "strip" ? <StripIcon /> : <PendantIcon />}</span>
       {/* im Grundriss reicht der Kreis; nicht platzierte Lampen brauchen den Namen */}
       {!style && <span className="w-lamp-name">{label}</span>}
     </button>
+  );
+}
+
+/* ---------------- Raumfenster ---------------- */
+
+/** Lampen eines Raums: im Grundriss zugeordnete und solche, deren Google-Home-Raum passt */
+function lampsIn(zone: string, lights: SmartDevice[]) {
+  const z = zone.toLowerCase();
+  return lights.filter(
+    (d) =>
+      FLOOR_PLAN.lamps.some((l) => l.room.toLowerCase() === z && l.match.some((m) => d.name.toLowerCase().includes(m))) ||
+      (d.room ?? "").toLowerCase().includes(z),
+  );
+}
+
+function dwLine(dw: DishwasherResponse, now: number) {
+  const age = Math.max(0, (now - Date.parse(dw.updatedAt)) / 1000);
+  const fresh = age < 20 * 60;
+  let text = "bereit";
+  if (dwDone(dw)) text = "fertig – ausräumen";
+  else if (fresh && dw.state === "running") text = dw.remainingSec !== undefined ? `läuft · noch ${fmtDur(Math.max(0, dw.remainingSec - age))}` : "läuft";
+  else if (fresh && dw.state === "delayed") text = "Startzeit gesetzt";
+  else if (fresh && dw.state === "paused") text = "pausiert";
+  else if (dw.state === "off" || dw.connected === false) text = "aus";
+  else if (dw.state === "error" || dw.state === "action") text = "bitte nachsehen";
+  return [text, ...dw.hints].join(" · ");
+}
+
+const fmtC = (n: number) => n.toFixed(1).replace(".", ",");
+const LEVELS = [25, 50, 75, 100];
+
+function RoomWindow({
+  zone,
+  room,
+  lamps,
+  home,
+  dw,
+  now,
+  onClose,
+  onClimate,
+}: {
+  zone: string;
+  room?: ClimateRoom;
+  lamps: SmartDevice[];
+  home: SmartHome | null;
+  dw?: DishwasherResponse | null;
+  now: number;
+  onClose: () => void;
+  onClimate: () => void;
+}) {
+  const label = FLOOR_PLAN.zones.find((z) => z.room === zone)?.label ?? zone;
+  const [target, setTarget] = useState<number | null>(room?.target ?? null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [touch, setTouch] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // nach 45 s ohne Bedienung schließen
+  useEffect(() => {
+    const id = setTimeout(onClose, 45_000);
+    return () => clearTimeout(id);
+  }, [touch, onClose]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const send = async (body: object, note: string) => {
+    if (room?.id === undefined) return;
+    setBusy(true);
+    setMsg("Sende …");
+    try {
+      const res = await fetch("/api/climate/room", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: room.id, ...body }),
+      });
+      if (!res.ok) throw new Error();
+      setMsg(note);
+      onClimate();
+    } catch {
+      setMsg("tado nicht erreichbar – nochmal versuchen");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const step = (d: number) => {
+    setTouch((n) => n + 1);
+    const next = Math.min(25, Math.max(5, Math.round(((target ?? 19) + (target === null ? 0 : d)) * 2) / 2));
+    setTarget(next);
+    setMsg("");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => send({ action: "set", temperature: next }, `Auf ${fmtC(next)}° gestellt`), 1500);
+  };
+
+  const lampsOn = lamps.filter((d) => d.on).length;
+  const facts = [
+    room && Number.isFinite(room.temperature) ? `${fmtC(room.temperature)}°` : null,
+    room?.humidity !== undefined ? `${room.humidity} % Luftfeuchte` : null,
+    lamps.length ? `${lampsOn} von ${lamps.length} ${lamps.length > 1 ? "Lampen" : "Lampe"} an` : null,
+  ].filter(Boolean);
+  const windowOpen = /fenster/i.test(room?.note ?? "");
+  const twoCols = lamps.length > 0 || Boolean(dw);
+
+  return (
+    <div className="b-sheet-backdrop" onClick={onClose}>
+      <div
+        className={`b-sheet w-rw${twoCols ? " two" : ""}`}
+        role="dialog"
+        aria-label={label}
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={() => setTouch((n) => n + 1)}
+      >
+        <div className="b-sheet-head">
+          <div>
+            <b>{label}</b>
+            <span>{facts.join(" · ") || "Keine Geräte"}</span>
+          </div>
+          <button type="button" className="b-sheet-x" onClick={onClose} aria-label="Schließen">
+            ✕
+          </button>
+        </div>
+
+        <div className="w-rw-body">
+          <div className="w-rw-col">
+            {room ? (
+              <>
+                <span className="w-rw-title">
+                  <RadiatorIcon /> Heizung
+                </span>
+                <div className="w-rw-dial">
+                  <button type="button" onClick={() => step(-0.5)} disabled={target === null} aria-label="Kälter">
+                    −
+                  </button>
+                  <span className="w-rw-target">
+                    <small>Soll</small>
+                    <b>{target === null ? "aus" : `${fmtC(target)}°`}</b>
+                  </span>
+                  <button type="button" onClick={() => step(0.5)} aria-label="Wärmer">
+                    +
+                  </button>
+                </div>
+                <span className="w-rw-note">
+                  {msg ||
+                    (room.manual ? "manuell eingestellt – bis zum nächsten Zeitblock" : target === null ? "Heizung ist aus – mit + wieder einschalten" : room.heatingPower > 0 ? `heizt gerade (${room.heatingPower} %)` : "nach Zeitplan")}
+                </span>
+                <div className="w-rw-pair">
+                  <button
+                    type="button"
+                    disabled={busy || target === null}
+                    onClick={() => {
+                      clearTimeout(timer.current);
+                      setTarget(null);
+                      send({ action: "off" }, "Heizung aus");
+                    }}
+                  >
+                    Aus
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || !room.manual}
+                    onClick={() => {
+                      clearTimeout(timer.current);
+                      send({ action: "resume" }, "Zeitplan läuft wieder");
+                    }}
+                  >
+                    <ScheduleIcon /> Zeitplan
+                  </button>
+                </div>
+              </>
+            ) : (
+              <span className="w-rw-note">Hier gibt es keine Heizung.</span>
+            )}
+            {room && (room.humidity !== undefined || room.note) && (
+              <>
+                <span className="w-rw-title">Sensoren</span>
+                {room.note !== undefined && (
+                  <div className="w-rw-row">
+                    <WindowIcon />
+                    <span>Fenster</span>
+                    <em className={windowOpen ? "warn" : ""}>{windowOpen ? "offen" : room.note}</em>
+                  </div>
+                )}
+                {room.humidity !== undefined && (
+                  <div className="w-rw-row">
+                    <DropIcon />
+                    <span>Luftfeuchte</span>
+                    <em>{room.humidity} %</em>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {twoCols && (
+            <div className="w-rw-col">
+              {lamps.length > 0 && <span className="w-rw-title">Licht</span>}
+              {lamps.map((d) => (
+                <div key={d.id} className={`w-rw-lamp${d.on ? " on" : ""}`}>
+                  <span className="w-rw-dot">
+                    <LampIcon name={d.name} />
+                  </span>
+                  <span className="w-rw-name">
+                    <b>{d.name}</b>
+                    <small>{d.on ? (d.dimmable && d.level !== null ? `an · ${d.level} %` : "an") : "aus"}</small>
+                  </span>
+                  <button type="button" className="w-rw-toggle" onClick={() => home?.bridge.setOn(d.id, !d.on)} disabled={!home}>
+                    {d.on ? "Aus" : "An"}
+                  </button>
+                  {d.dimmable && d.on && (
+                    <div className="w-rw-levels" role="group" aria-label={`Helligkeit ${d.name}`}>
+                      {LEVELS.map((p) => (
+                        <button
+                          type="button"
+                          key={p}
+                          className={(d.level ?? 0) >= p - 12 ? "lit" : ""}
+                          onClick={() => home?.bridge.setLevel(d.id, p)}
+                          aria-label={`${p} Prozent`}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {dw && (
+                <>
+                  <span className="w-rw-title">Geräte</span>
+                  <div className="w-rw-row dev">
+                    <DishIcon />
+                    <span className="w-rw-name">
+                      <b>Spülmaschine</b>
+                      <small className={dwDone(dw) || dw.hints.length ? "warn" : ""}>{dwLine(dw, now)}</small>
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="w-rw-foot">
+          {lampsOn > 0 && home && (
+            <button type="button" onClick={() => lamps.forEach((d) => d.on && home.bridge.setOn(d.id, false))}>
+              Licht im Raum aus
+            </button>
+          )}
+          <button type="button" className="primary" onClick={onClose}>
+            Fertig
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
