@@ -219,7 +219,7 @@ function RecipeList({ recipes, onOpen, onNew, onDelete }: { recipes: Recipe[]; o
       {recipes.length === 0 ? (
         <div className="k-empty">
           <b>Noch keine Rezepte</b>
-          <span>Über „Neues Rezept“ eintippen oder einen Link (z. B. von Chefkoch) einfügen.</span>
+          <span>Am Handy ein Rezept teilen und „Küche“ wählen – oder hier über „Neues Rezept“ eintippen.</span>
         </div>
       ) : (
         <div className="k-cards">
@@ -552,9 +552,7 @@ function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
                 {r.name}
               </button>
               {r.manual && pending[r.id!] === undefined ? (
-                <button className="k-heat-auto" onClick={() => send(r, { action: "resume" })}>
-                  {r.heatingPower > 0 ? "heizt · " : ""}manuell · ↺ Zeitplan
-                </button>
+                <small className="k-heat-manual">{r.heatingPower > 0 ? "heizt · " : ""}manuell</small>
               ) : (
                 <small>{r.note ?? (r.heatingPower > 0 ? "heizt" : target === null ? "aus" : "Zeitplan")}</small>
               )}

@@ -767,25 +767,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.k-heat-name small,
-.k-heat-auto {
+.k-heat-name small {
   font-size: calc(1.4 * var(--u)) !important;
   color: var(--muted) !important;
   white-space: nowrap;
 }
-.k-heat-row.on .k-heat-name small,
-.k-heat-row.on .k-heat-auto {
+.k-heat-row.on .k-heat-name small {
   color: var(--brick-ink) !important;
   font-weight: 700;
-}
-.k-heat-auto {
-  min-height: 44px;
-  margin: -10px 0 !important;
-  padding: 0 !important;
-  display: inline-flex;
-  align-items: center;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 .k-heat-temp {
   font-size: calc(3 * var(--u));
@@ -1048,12 +1037,17 @@
   border-radius: 999px;
   padding: calc(0.2 * var(--u)) calc(1.2 * var(--u));
 }
+/* Hinweise gleich hoch wie der Umschalter Kochen/Zuhause */
 .k-foot-hint {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: calc(max(44px, calc(5 * var(--u))) + var(--u));
   background: var(--lamp);
   color: var(--hero-ink);
   font-weight: 800;
   border-radius: 999px;
-  padding: calc(0.4 * var(--u)) calc(1.4 * var(--u));
+  padding: 0 calc(1.6 * var(--u));
 }
 .k-tabs {
   display: flex;
@@ -1214,7 +1208,7 @@
   display: inline-flex;
   align-items: center;
   gap: calc(1 * var(--u));
-  padding-right: calc(0.4 * var(--u));
+  padding-right: calc(0.5 * var(--u));
 }
 .k-foot-info .k-dish-done button {
   border: none;
@@ -1223,7 +1217,7 @@
   color: var(--lamp);
   font: inherit;
   font-weight: 800;
-  min-height: 44px;
+  min-height: calc(max(44px, calc(5 * var(--u))) - 4px);
   padding: 0 calc(1.4 * var(--u));
 }
 .k-foot-info .k-dish-done button:disabled {

@@ -110,7 +110,6 @@ export function mockCalendar(): CalendarResponse {
     events: [
       { title: "Daily Stand-up", start: at(0, 9, 30), end: at(0, 9, 45), allDay: false },
       { title: "Zahnarzt", start: at(0, 16, 15), end: at(0, 17, 0), allDay: false, location: "Nordstraße" },
-      { title: "Müll: Papiertonne", start: at(1, 0), allDay: true },
       { title: "Sport", start: at(1, 19), end: at(1, 20, 30), allDay: false },
     ],
   };

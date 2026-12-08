@@ -132,6 +132,13 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
   const upcoming = groups.flatMap((g) => g.items.filter((e) => !e.past).map((e) => ({ ...e, day: g.label })));
   const nextEvents = upcoming.slice(0, 2);
   const wide = vm.extendedView;
+  // Hinweis unten antippen: ganzer Text, schließt nach 12 s von selbst
+  const [noticeOpen, setNoticeOpen] = useState(false);
+  useEffect(() => {
+    if (!noticeOpen) return;
+    const id = setTimeout(() => setNoticeOpen(false), 12_000);
+    return () => clearTimeout(id);
+  }, [noticeOpen]);
 
   const heroCandidates = (vm.stops ?? [])
     .filter((st) => st.label === HERO.stop)
@@ -176,8 +183,10 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
               const count = hero && hero.st !== st && (vm.stops?.length ?? 0) <= 2 ? 2 : 1;
               return deps.slice(0, count).map((d, i) => {
                 const next = i === count - 1 ? deps[i + 1] : undefined;
+                // deutlichere Trennlinie zwischen den Haltestellen (701 / 704)
+                const groupEnd = i === count - 1;
                 return (
-                  <article className="w-row" key={`${key}|${d.key}`}>
+                  <article className={`w-row${groupEnd ? " w-group-end" : ""}`} key={`${key}|${d.key}`}>
                     <span className="w-badge">{d.line}</span>
                     <span className="w-row-text">
                       <b className={d.cancelled ? "w-strike" : undefined}>{d.destination}</b>
@@ -288,7 +297,21 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
           <span />
         )}
         {vm.dishwasher && <DishwasherPills dw={vm.dishwasher} />}
-        {vm.notices.length > 0 ? <span className="w-notice">{vm.notices[0]}</span> : <span className="w-spacer" />}
+        {vm.notices.length > 0 ? (
+          <button type="button" className="w-notice" onClick={() => setNoticeOpen((o) => !o)} aria-expanded={noticeOpen}>
+            <span>{vm.notices[0]}</span>
+            {vm.notices.length > 1 && <b>+{vm.notices.length - 1}</b>}
+          </button>
+        ) : (
+          <span className="w-spacer" />
+        )}
+        {noticeOpen && vm.notices.length > 0 && (
+          <div className="w-notice-pop" role="dialog" onClick={() => setNoticeOpen(false)}>
+            {vm.notices.map((n) => (
+              <p key={n}>{n}</p>
+            ))}
+          </div>
+        )}
         {nav}
       </footer>
       <div className="x-status">{vm.status}</div>
