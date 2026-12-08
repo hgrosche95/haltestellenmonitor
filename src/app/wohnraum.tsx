@@ -633,7 +633,7 @@ function FloorPlan({
 }) {
   const room = (name: string) => rooms.find((r) => r.name.toLowerCase() === name.toLowerCase());
   const placed = FLOOR_PLAN.lamps.flatMap((l) => {
-    const d = lights.find((x) => l.match.some((m) => x.name.toLowerCase().includes(m)));
+    const d = lights.find((x) => nameMatches(x.name, l.match));
     return d ? [{ ...l, d }] : [];
   });
   const unplaced = lights.filter((d) => !placed.some((p) => p.d.id === d.id));
@@ -752,14 +752,26 @@ function Lamp({
 
 /* ---------------- Raumfenster ---------------- */
 
-/** Lampen eines Raums: im Grundriss zugeordnete und solche, deren Google-Home-Raum passt */
+/** Vergleich ohne Groß-/Kleinschreibung, Leer- und Bindestriche: „Wohnzimmer-Lampe“ = „wohnzimmerlampe“ */
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9äöüß]/g, "");
+const nameMatches = (name: string, match: string[]) => match.some((m) => norm(name).includes(norm(m)));
+
+/**
+ * Zu welchem Raum im Grundriss gehört eine Lampe? Erst die feste Zuordnung aus
+ * FLOOR_PLAN.lamps, dann der Raum aus Google Home. Lampen ohne passenden Raum
+ * landen im Wohnzimmer – dort stehen sie auch auf der Karte (offener Wohnbereich).
+ */
+function zoneOfLamp(d: SmartDevice): string {
+  const fixed = FLOOR_PLAN.lamps.find((l) => nameMatches(d.name, l.match));
+  if (fixed) return fixed.room;
+  const r = norm(d.room ?? "");
+  const byRoom = r && FLOOR_PLAN.zones.find((z) => r.includes(norm(z.room)) || norm(z.room).includes(r));
+  return byRoom ? byRoom.room : "Wohnzimmer";
+}
+
+/** Lampen eines Raums für das Raumfenster */
 function lampsIn(zone: string, lights: SmartDevice[]) {
-  const z = zone.toLowerCase();
-  return lights.filter(
-    (d) =>
-      FLOOR_PLAN.lamps.some((l) => l.room.toLowerCase() === z && l.match.some((m) => d.name.toLowerCase().includes(m))) ||
-      (d.room ?? "").toLowerCase().includes(z),
-  );
+  return lights.filter((d) => norm(zoneOfLamp(d)) === norm(zone));
 }
 
 function dwLine(dw: DishwasherResponse, now: number) {
