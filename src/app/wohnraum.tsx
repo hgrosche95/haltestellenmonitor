@@ -633,6 +633,15 @@ const ROOM_SHAPES: Record<string, string> = {
   Küche: "M1099 524H1561L1617 826H1099Z",
   Schlafzimmer: "M504 626H901V826H504Z",
 };
+/** Fenster (door = Balkontür) je tado-Raum, damit „Fenster offen“ das richtige Fenster färbt */
+const WINDOWS = [
+  { room: "Büro", x1: 860, x2: 990, y: 188, door: true },
+  { room: "Wohnzimmer", x1: 1193, x2: 1325, y: 188, door: true },
+  { room: "Schlafzimmer", x1: 615, x2: 700, y: 830 },
+  { room: "Schlafzimmer", x1: 782, x2: 855, y: 830 },
+  { room: "Küche", x1: 1125, x2: 1195, y: 830 },
+  { room: "Küche", x1: 1390, x2: 1460, y: 830 },
+];
 const at = (x: number, y: number): React.CSSProperties => ({ left: `${((x - VX) / VW) * 100}%`, top: `${((y - VY) / VH) * 100}%` });
 
 function FloorPlan({
@@ -701,16 +710,20 @@ function FloorPlan({
         {[...glows, ...lit].map((g) => (
           <rect key={g.id} className="w-glow" x={VX} y={VY} width={VW} height={VH} fill={`url(#${g.id})`} clipPath={`url(#fp-clip-${norm(g.room)})`} />
         ))}
-        {/* Möbel nur als feine Linien */}
+        {/* nur die großen Möbel als feine Linien (nach Floorplanner-Vorlage und Fotos) */}
         <g className="w-furniture">
-          <rect x="512" y="634" width="108" height="156" rx="10" />
-          <path d="M520 660h92" />
-          <path d="M1108 216h56v130h76v68h-132z" />
-          <rect x="1104" y="600" width="214" height="66" rx="12" />
-          <rect x="1202" y="772" width="186" height="52" rx="6" />
-          <path d="M1546 596L1577 769L1498 784L1467 611z" />
-          <rect x="1376" y="262" width="34" height="136" rx="4" />
-          <rect x="806" y="214" width="54" height="106" rx="6" />
+          <rect x="800" y="200" width="58" height="92" rx="4" />
+          <rect x="800" y="298" width="58" height="92" rx="4" />
+          <rect x="510" y="630" width="110" height="160" rx="10" />
+          <path d="M518 666H612" />
+          <rect x="862" y="628" width="42" height="192" rx="3" />
+          <path d="M1103 216h76v124h58v80h-134z" />
+          <ellipse cx="1217" cy="287" rx="24" ry="47" />
+          <rect x="1375" y="262" width="36" height="138" rx="3" />
+          <rect x="1097" y="598" width="221" height="74" rx="6" />
+          <rect x="1198" y="770" width="188" height="50" rx="5" />
+          <path d="M1580 600L1615 790L1585 795L1551 605Z" />
+          <path d="M1545 627L1572 777L1498 790L1471 640Z" />
         </g>
         {/* Heizkörper: ein Strich, der glüht, solange er heizt */}
         {FLOOR_PLAN.radiators.map((r) => {
@@ -725,6 +738,19 @@ function FloorPlan({
         </g>
         <rect className="w-pillar" x="1090" y="430" width="20" height="20" rx="3" />
         <rect className="w-pillar" x="1358" y="418" width="190" height="20" rx="4" />
+        {/* Kaminofen */}
+        <rect className="w-pillar" x="1396" y="449" width="46" height="46" rx="6" />
+        {/* Fenster und Balkontüren als Rahmen in der Wand; offenes Fenster blau */}
+        {WINDOWS.map((w) => {
+          const open = state(w.room) === "cool";
+          const h = w.door ? 16 : 12;
+          return (
+            <g key={`${w.x1}-${w.y}`} className={`w-win${open ? " open" : ""}`}>
+              <rect x={w.x1} y={w.y - h / 2} width={w.x2 - w.x1} height={h} />
+              <path d={`M${w.x1} ${w.y}H${w.x2}${w.door ? `M${(w.x1 + w.x2) / 2} ${w.y - h / 2}V${w.y + h / 2}` : ""}`} />
+            </g>
+          );
+        })}
         <path className="w-door" d="M500 548V610" />
         <path className="w-entry" d="M514 579h22m-8-8 8 8-8 8" />
       </svg>

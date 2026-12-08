@@ -756,6 +756,23 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.w-win rect {
+  fill: var(--floor-hall-solid);
+  stroke: var(--wall);
+  stroke-width: 2;
+}
+.w-win path {
+  fill: none;
+  stroke: var(--wall);
+  stroke-width: 1.5;
+}
+.w-win.open rect {
+  fill: color-mix(in srgb, var(--glow-cool) 30%, var(--floor-hall-solid));
+  stroke: var(--rain);
+}
+.w-win.open path {
+  stroke: var(--rain);
+}
 .w-rad {
   stroke: var(--furn-line);
   stroke-width: 9;
