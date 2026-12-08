@@ -1208,3 +1208,24 @@
     animation-duration: 0.01s !important;
   }
 }
+
+/* Spülmaschine fertig – mit Knopf zum Wegtippen */
+.k-dish-done {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  padding-right: calc(0.4 * var(--u));
+}
+.k-foot-info .k-dish-done button {
+  border: none;
+  border-radius: 999px;
+  background: var(--hero-ink);
+  color: var(--lamp);
+  font: inherit;
+  font-weight: 800;
+  min-height: 44px;
+  padding: 0 calc(1.4 * var(--u));
+}
+.k-foot-info .k-dish-done button:disabled {
+  opacity: 0.6;
+}
