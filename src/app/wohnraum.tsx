@@ -626,6 +626,13 @@ const VX = 490;
 const VY = 175;
 const VW = 1145;
 const VH = 665;
+/** Bodenflächen der Heizzonen (tado-Raumname) für den Zustands-Schimmer */
+const ROOM_SHAPES: Record<string, string> = {
+  Büro: "M800 193H1096V436H800Z",
+  Wohnzimmer: "M1104 193H1447V425H1545L1560 520H1104Z",
+  Küche: "M1099 524H1561L1617 826H1099Z",
+  Schlafzimmer: "M504 626H901V826H504Z",
+};
 const at = (x: number, y: number): React.CSSProperties => ({ left: `${((x - VX) / VW) * 100}%`, top: `${((y - VY) / VH) * 100}%` });
 
 function FloorPlan({
@@ -647,79 +654,104 @@ function FloorPlan({
     return d ? [{ ...l, d }] : [];
   });
   const unplaced = lights.filter((d) => !placed.some((p) => p.d.id === d.id));
-  const livingLit = placed.some((p) => p.d.on);
+
+  // Zustand je Raum: heizt / Fenster offen / Licht an – als Schimmer auf dem Boden
+  const state = (name: string): "cool" | "heat" | null => {
+    const r = room(name);
+    if (!r) return null;
+    if (r.note && /fenster/i.test(r.note)) return "cool";
+    return r.heatingPower > 0 ? "heat" : null;
+  };
+  const glows = FLOOR_PLAN.radiators.flatMap((r) => {
+    const k = state(r.room);
+    const shape = ROOM_SHAPES[r.room];
+    return k && shape ? [{ id: `fp-${k}-${norm(r.room)}`, k, room: r.room, cx: r.x + r.w / 2, cy: r.y + r.h / 2 }] : [];
+  });
+  const lit = placed.flatMap((p) => (p.d.on && ROOM_SHAPES[p.room] ? [{ id: `fp-light-${norm(p.d.id)}`, room: p.room, cx: p.x, cy: p.y }] : []));
+  const seen = new Set([...glows.map((g) => g.k), ...(lit.length ? ["light"] : [])]);
 
   return (
+    <div className="w-plan-box">
     <div className="w-plan" style={{ aspectRatio: `${VW} / ${VH}` }}>
       <svg viewBox={`${VX} ${VY} ${VW} ${VH}`} aria-hidden>
-        <path className="w-floor" d="M795 188H1452V420H1548L1622 830H500V535H795Z" />
-        <rect className="w-zone-office" x="800" y="193" width="296" height="243" />
-        <path className={livingLit ? "w-zone-lit" : "w-zone"} d="M1104 193H1447V425H1545L1560 520H1104Z" />
-        <rect className="w-zone-bath" x="910" y="584" width="181" height="242" />
-        <rect className="w-zone-bed" x="504" y="626" width="397" height="200" />
+        <defs>
+          {glows.map((g) => (
+            <radialGradient key={g.id} id={g.id} gradientUnits="userSpaceOnUse" cx={g.cx} cy={g.cy} r={g.k === "cool" ? 340 : 260}>
+              <stop offset="0" className={`w-glow-${g.k}`} />
+              <stop offset="1" className={`w-glow-${g.k} end`} />
+            </radialGradient>
+          ))}
+          {lit.map((g) => (
+            <radialGradient key={g.id} id={g.id} gradientUnits="userSpaceOnUse" cx={g.cx} cy={g.cy} r={230}>
+              <stop offset="0" className="w-glow-light" />
+              <stop offset=".55" className="w-glow-light mid" />
+              <stop offset="1" className="w-glow-light end" />
+            </radialGradient>
+          ))}
+          {Object.entries(ROOM_SHAPES).map(([k, d]) => (
+            <clipPath key={k} id={`fp-clip-${norm(k)}`}>
+              <path d={d} />
+            </clipPath>
+          ))}
+        </defs>
+        <path className="w-floor hall" d="M795 188H1452V420H1548L1622 830H500V535H795Z" />
+        {Object.values(ROOM_SHAPES).map((d) => (
+          <path key={d} className="w-floor" d={d} />
+        ))}
+        {[...glows, ...lit].map((g) => (
+          <rect key={g.id} className="w-glow" x={VX} y={VY} width={VW} height={VH} fill={`url(#${g.id})`} clipPath={`url(#fp-clip-${norm(g.room)})`} />
+        ))}
+        {/* Möbel nur als feine Linien */}
         <g className="w-furniture">
-          <rect x="806" y="204" width="54" height="116" rx="4" />
-          <rect x="1040" y="204" width="50" height="86" rx="4" />
+          <rect x="512" y="634" width="108" height="156" rx="10" />
+          <path d="M520 660h92" />
           <path d="M1108 216h56v130h76v68h-132z" />
-          <ellipse cx="1214" cy="290" rx="24" ry="46" />
-          <rect x="1104" y="600" width="214" height="66" rx="8" />
+          <rect x="1104" y="600" width="214" height="66" rx="12" />
           <rect x="1202" y="772" width="186" height="52" rx="6" />
           <path d="M1546 596L1577 769L1498 784L1467 611z" />
-          <rect x="512" y="634" width="108" height="156" rx="8" />
+          <rect x="1376" y="262" width="34" height="136" rx="4" />
+          <rect x="806" y="214" width="54" height="106" rx="6" />
         </g>
-        <rect className="w-tv" x="1376" y="262" width="34" height="136" rx="4" />
+        {/* Heizkörper: ein Strich, der glüht, solange er heizt */}
         {FLOOR_PLAN.radiators.map((r) => {
           const hot = (room(r.room)?.heatingPower ?? 0) > 0;
-          const ribs = [];
-          for (let i = 10; i < r.w - 4; i += 12) ribs.push(<path key={i} d={`M${r.x + i} ${r.y + 2}v${r.h - 4}`} />);
-          const down = r.y < 500;
-          const wy = down ? r.y + r.h + 8 : r.y - 8;
-          return (
-            <g key={r.room} className={`w-rad${hot ? " hot" : ""}`}>
-              <rect x={r.x} y={r.y} width={r.w} height={r.h} rx="4" />
-              <g className="w-rad-ribs">{ribs}</g>
-              {hot &&
-                [1, 2, 3].map((k) => (
-                  <path key={k} className="w-wave" d={`M${Math.round(r.x + (r.w * k) / 4)} ${wy} c-8 ${down ? 10 : -10} 8 ${down ? 18 : -18} 0 ${down ? 30 : -30}`} />
-                ))}
-            </g>
-          );
+          const y = r.y + r.h / 2;
+          return <path key={r.room} className={`w-rad${hot ? " hot" : ""}`} d={`M${r.x + 10} ${y}H${r.x + r.w - 10}`} />;
         })}
-        <path className="w-planned" d="M1100 196V428M803 440H1088" />
-        <rect className="w-pillar" x="1086" y="426" width="28" height="28" />
-        <rect className="w-pillar" x="1358" y="416" width="190" height="26" />
+        <path className="w-planned" d="M1100 210V420M815 440H1080" />
         <g className="w-walls">
           <path d="M795 188H1452V420H1548L1622 830H500V535H795Z" />
           <path d="M500 622H770M850 622H905V830M905 580V622M905 580H970M1045 580H1095V830" />
         </g>
+        <rect className="w-pillar" x="1090" y="430" width="20" height="20" rx="3" />
+        <rect className="w-pillar" x="1358" y="418" width="190" height="20" rx="4" />
         <path className="w-door" d="M500 548V610" />
+        <path className="w-entry" d="M514 579h22m-8-8 8 8-8 8" />
       </svg>
 
       {FLOOR_PLAN.zones.map((z) => {
         const r = room(z.room);
+        const k = state(z.room);
+        const lamp = placed.some((p) => p.room === z.room && p.d.on);
         const note = r
-          ? r.note ?? (r.target === undefined ? "aus" : r.heatingPower > 0 ? `heizt auf ${r.target}°` : `Soll ${r.target}°`)
+          ? r.note ?? (r.target === undefined ? "aus" : r.heatingPower > 0 ? `heizt auf ${r.target}°` : `${lamp ? "Licht an · " : ""}Soll ${r.target}°`)
           : undefined;
         return (
           <button
             type="button"
             key={z.room}
-            className={`w-zone-label${r && r.heatingPower > 0 ? " hot" : ""}${r?.note || r?.target === undefined ? " idle" : ""}`}
+            className={`w-zone-label${k ? ` ${k}` : lamp ? " lit" : ""}${r?.note || r?.target === undefined ? " idle" : ""}`}
             style={at(z.x, z.y)}
             onClick={() => onRoom(z.room)}
           >
             <span>{z.label}</span>
             {r && <b>{Number.isFinite(r.temperature) ? `${r.temperature.toFixed(1).replace(".", ",")}°` : "–"}</b>}
             {note && <em>{note}</em>}
-            {"extra" in z && z.extra && <small>{z.extra}</small>}
           </button>
         );
       })}
       <span className="w-place" style={at(926, 598)}>
         Bad
-      </span>
-      <span className="w-place" style={at(520, 552)}>
-        Eingang
       </span>
 
       {placed.map(({ d, x, y, icon }) => (
@@ -730,6 +762,14 @@ function FloorPlan({
           {unplaced.map((d) => (
             <Lamp key={d.id} d={d} icon="pendant" onToggle={() => onToggle(d)} onLong={() => onLong(d)} />
           ))}
+        </div>
+      )}
+    </div>
+      {seen.size > 0 && (
+        <div className="w-legend" aria-hidden>
+          {seen.has("heat") && <span className="heat">heizt</span>}
+          {seen.has("cool") && <span className="cool">Fenster offen</span>}
+          {seen.has("light") && <span className="light">Licht an</span>}
         </div>
       )}
     </div>

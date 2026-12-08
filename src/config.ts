@@ -253,10 +253,10 @@ export const SMART_HOME = {
  */
 export const FLOOR_PLAN = {
   zones: [
-    { room: "Büro", label: "Büro", x: 950, y: 330, extra: "Wände geplant" },
-    { room: "Wohnzimmer", label: "Wohnzimmer", x: 1250, y: 490 },
-    { room: "Küche", label: "Küche & Essen", x: 1245, y: 682 },
-    { room: "Schlafzimmer", label: "Schlafzimmer", x: 660, y: 640 },
+    { room: "Büro", label: "Büro", x: 948, y: 330 },
+    { room: "Wohnzimmer", label: "Wohnzimmer", x: 1250, y: 470 },
+    { room: "Küche", label: "Küche & Essen", x: 1400, y: 700 },
+    { room: "Schlafzimmer", label: "Schlafzimmer", x: 770, y: 716 },
   ],
   lamps: [
     // match: Teile des Gerätenamens aus Google Home (klein geschrieben)

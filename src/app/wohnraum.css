@@ -42,10 +42,17 @@
   --badge: #12161d;
   --badge-text: #faf3ec;
   --lamp: #f4c25b;
-  --floor: rgba(255, 255, 255, 0.55);
-  --wall: #12161d;
+  --floor: rgba(255, 255, 255, 0.62);
+  --floor-hall: rgba(255, 255, 255, 0.36);
+  --floor-hall-solid: #f3ece4;
+  --wall: #3a302a;
   --furn: rgba(18, 22, 29, 0.06);
-  --furn-line: rgba(18, 22, 29, 0.14);
+  --furn-line: rgba(43, 36, 32, 0.22);
+  --glow-heat: #d65c50;
+  --glow-heat-a: 0.5;
+  --glow-cool: #568cc8;
+  --glow-cool-a: 0.48;
+  --glow-light-a: 0.62;
   --zone-lit: rgba(255, 214, 130, 0.35);
   --chip: rgba(255, 255, 255, 0.66);
   --chip-shadow: 0 4px 14px -6px rgba(70, 20, 10, 0.25);
@@ -97,10 +104,17 @@
   --dry: rgba(250, 243, 236, 0.16);
   --badge: #faf3ec;
   --badge-text: #1a1310;
-  --floor: rgba(255, 245, 235, 0.05);
-  --wall: #e8dccd;
+  --floor: rgba(255, 245, 235, 0.06);
+  --floor-hall: rgba(255, 245, 235, 0.03);
+  --floor-hall-solid: #3a2d26;
+  --wall: #efe5da;
   --furn: rgba(255, 245, 235, 0.05);
-  --furn-line: rgba(255, 245, 235, 0.14);
+  --furn-line: rgba(239, 229, 218, 0.2);
+  --glow-heat: #e86858;
+  --glow-heat-a: 0.42;
+  --glow-cool: #6ea5e6;
+  --glow-cool-a: 0.36;
+  --glow-light-a: 0.75;
   --zone-lit: rgba(244, 194, 91, 0.16);
   --chip: rgba(58, 44, 36, 0.9);
   --chip-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.5);
@@ -654,8 +668,10 @@
   flex: 1;
   min-height: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: calc(var(--u) * 0.8);
 }
 .w-plan {
   position: relative;
@@ -668,7 +684,7 @@
     container-type: size;
   }
   .w-plan {
-    width: min(100cqw, calc(100cqh * 1145 / 665));
+    width: min(100cqw, calc((100cqh - var(--u) * 2.4) * 1145 / 665));
   }
 }
 .w-plan svg {
@@ -679,31 +695,45 @@
 .w-floor {
   fill: var(--floor);
 }
-.w-zone-office,
-.w-zone,
-.w-zone-bath,
-.w-zone-bed {
-  fill: transparent;
-  transition: fill 0.4s;
+.w-floor.hall {
+  fill: var(--floor-hall);
 }
-.w-zone-lit {
-  fill: var(--zone-lit);
-  transition: fill 0.4s;
+/* Zustand als Schimmer auf dem Boden: rot heizt, blau Fenster offen, gelb Licht */
+.w-glow {
+  animation: w-fade-in 0.6s ease both;
+}
+.w-glow-heat {
+  stop-color: var(--glow-heat);
+  stop-opacity: var(--glow-heat-a);
+}
+.w-glow-cool {
+  stop-color: var(--glow-cool);
+  stop-opacity: var(--glow-cool-a);
+}
+.w-glow-light {
+  stop-color: var(--lamp);
+  stop-opacity: var(--glow-light-a);
+}
+.w-glow-light.mid {
+  stop-opacity: calc(var(--glow-light-a) * 0.35);
+}
+.w-glow-heat.end,
+.w-glow-cool.end,
+.w-glow-light.end {
+  stop-opacity: 0;
 }
 .w-furniture {
-  fill: var(--furn);
+  fill: none;
   stroke: var(--furn-line);
-  stroke-width: 2;
-}
-.w-tv {
-  fill: var(--wall);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
 }
 .w-planned {
   fill: none;
-  stroke: var(--accent);
-  stroke-width: 4;
-  stroke-dasharray: 10 10;
-  opacity: 0.6;
+  stroke: var(--furn-line);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 0 16;
 }
 .w-pillar {
   fill: var(--wall);
@@ -711,30 +741,62 @@
 .w-walls path {
   fill: none;
   stroke: var(--wall);
-  stroke-width: 9;
-  stroke-linejoin: round;
-  stroke-linecap: round;
+  stroke-width: 7;
+  stroke-linejoin: miter;
+  stroke-linecap: square;
 }
 .w-door {
-  stroke: var(--bg);
+  stroke: var(--floor-hall-solid);
   stroke-width: 12;
 }
-.w-rad rect {
-  fill: #9aa3a6;
-}
-.w-rad.hot rect {
-  fill: var(--late);
-}
-.w-rad-ribs path {
-  stroke: rgba(255, 255, 255, 0.7);
-  stroke-width: 2;
-}
-.w-wave {
+.w-entry {
   fill: none;
-  stroke: var(--late);
+  stroke: var(--muted);
   stroke-width: 3;
   stroke-linecap: round;
-  opacity: 0.55;
+  stroke-linejoin: round;
+}
+.w-rad {
+  stroke: var(--furn-line);
+  stroke-width: 9;
+  stroke-linecap: round;
+  transition: stroke 0.4s;
+}
+.w-rad.hot {
+  stroke: var(--glow-heat);
+}
+
+/* Legende unter dem Grundriss: nur was gerade zu sehen ist */
+.w-plan-box {
+  display: contents;
+}
+.w-legend {
+  display: flex;
+  gap: calc(var(--u) * 1.8);
+  align-self: flex-start;
+  font-size: calc(var(--u) * 1.1);
+  font-weight: 700;
+  color: var(--muted);
+}
+.w-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.55);
+}
+.w-legend span::before {
+  content: "";
+  width: calc(var(--u) * 1.8);
+  height: calc(var(--u) * 0.8);
+  border-radius: 99px;
+  background: var(--glow-heat);
+  opacity: 0.75;
+}
+.w-legend .cool::before {
+  background: var(--glow-cool);
+}
+.w-legend .light::before {
+  background: var(--lamp);
+  opacity: 0.9;
 }
 
 .w-zone-label,
@@ -775,9 +837,36 @@
   font-weight: 700;
   color: var(--muted);
 }
-.w-zone-label.hot em {
-  color: var(--late);
+.w-zone-label em {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.45);
+}
+.w-zone-label.heat em,
+.w-zone-label.cool em,
+.w-zone-label.lit em {
   font-weight: 800;
+}
+.w-zone-label.heat em {
+  color: var(--late);
+}
+.w-zone-label.cool em {
+  color: var(--rain);
+}
+.w-zone-label.heat em::before,
+.w-zone-label.cool em::before,
+.w-zone-label.lit em::before {
+  content: "";
+  width: calc(var(--u) * 0.65);
+  height: calc(var(--u) * 0.65);
+  border-radius: 50%;
+  background: var(--glow-heat);
+}
+.w-zone-label.cool em::before {
+  background: var(--glow-cool);
+}
+.w-zone-label.lit em::before {
+  background: var(--lamp);
 }
 .w-zone-label.idle b {
   color: var(--muted);
