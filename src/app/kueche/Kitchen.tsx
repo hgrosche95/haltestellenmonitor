@@ -13,6 +13,7 @@ import type { ClimateResponse, ClimateRoom, DeparturesResponse } from "@/lib/typ
 import type { Recipe } from "@/lib/recipes";
 import { findDurations } from "@/lib/durations";
 import { LeaveButton, LightSheet, XIcon, useLongPress, usePendingAction, useSmartHome, type SmartDevice, type SmartHome } from "../smarthome";
+import { useEmptyDishwasher } from "../dishwasher";
 import { useDeployReload } from "../useDeployReload";
 import { RoomSheet } from "../designs";
 import { LampIcon, NextIcon, PrevIcon } from "../icons";
@@ -391,9 +392,11 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
 /* ------------------------------------------------------------------ */
 /* Rechte Spalte                                                       */
 
-/** Hinweise der Spülmaschine (Salz, Klarspüler) – alle 5 Minuten */
-function useDishHints() {
+/** Spülmaschine: fertig? und Hinweise (Salz, Klarspüler) – alle 5 Minuten */
+function useDish() {
   const [hints, setHints] = useState<string[]>([]);
+  const [done, setDone] = useState(false);
+  const [nonce, setNonce] = useState(0);
   useEffect(() => {
     // ?dw=… reicht den Testzustand an die API weiter (nur mit Beispieldaten wirksam)
     const dw = new URLSearchParams(location.search).get("dw");
@@ -401,13 +404,30 @@ function useDishHints() {
     const load = () =>
       fetch(url, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((d) => d && setHints(Array.isArray(d.hints) ? d.hints : []))
+        .then((d) => {
+          if (!d) return;
+          setHints(Array.isArray(d.hints) ? d.hints : []);
+          setDone(Boolean(d.configured) && (Boolean(d.doneAt) || d.state === "finished"));
+        })
         .catch(() => {});
     load();
     const id = setInterval(load, 5 * 60_000);
     return () => clearInterval(id);
-  }, []);
-  return hints;
+  }, [nonce]);
+  return { hints, done, reload: () => setNonce((n) => n + 1) };
+}
+
+/** „Spülmaschine fertig“ mit Knopf zum Wegtippen */
+function DishDone({ onEmptied }: { onEmptied: () => void }) {
+  const { empty, busy, failed } = useEmptyDishwasher(onEmptied);
+  return (
+    <span className="k-foot-hint k-dish-done">
+      {failed ? "Nicht gespeichert – nochmal" : "Spülmaschine fertig"}
+      <button type="button" onClick={empty} disabled={busy}>
+        {busy ? "…" : "Ausgeräumt"}
+      </button>
+    </span>
+  );
 }
 
 function useNext701() {
@@ -659,7 +679,7 @@ export function Kitchen() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [view, setView] = useState<{ kind: "list" } | { kind: "new" } | { kind: "recipe"; r: Recipe }>({ kind: "list" });
   const departures = useNext701();
-  const dishHints = useDishHints();
+  const dish = useDish();
   const climate = useClimate();
   const home = useSmartHome();
 
@@ -763,7 +783,8 @@ export function Kitchen() {
               {x.t.label || `Timer ${x.i + 1}`} {x.left <= 0 ? "fertig!" : `${x.t.endsAt === null ? "Pause · " : ""}${fmt(x.left)}`}
             </span>
           ))}
-          {dishHints.map((h) => (
+          {dish.done && <DishDone onEmptied={dish.reload} />}
+          {dish.hints.map((h) => (
             <span key={h} className="k-foot-hint">
               Spülmaschine: {h}
             </span>

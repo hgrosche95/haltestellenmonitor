@@ -21,6 +21,7 @@ const K = {
   done: "hc:doneAt",
   ran: "hc:ran",
   doneDoor: "hc:doneDoor",
+  emptied: "hc:emptied",
   hints: "hc:hints",
   hintsAt: "hc:hintsAt",
   hintEvents: "hc:hintEvents",
@@ -241,7 +242,11 @@ async function fetchDishwasher(): Promise<DishwasherResponse> {
   }
 
   const busy = state === "running" || state === "paused" || state === "delayed";
-  const ended = state === "finished" || (ran && (state === "ready" || state === "off"));
+  // „Ausgeräumt“ am Tablet getippt: bis zum nächsten Programm nicht wieder „fertig“ melden
+  const emptied = busy ? undefined : ((await s.get<string>(K.emptied)) ?? undefined);
+  if (busy) await s.del(K.emptied);
+  if (emptied && state === "finished") out.state = "ready";
+  const ended = !emptied && (state === "finished" || (ran && (state === "ready" || state === "off")));
   if (busy) await s.set(K.ran, now, { ex: 12 * 3600 });
   else if (ran && ended) await s.del(K.ran);
   // „fertig – ausräumen“, bis sich die Tür danach einmal ändert
@@ -339,6 +344,21 @@ async function readHints(haId: string): Promise<string[]> {
   await s.set(K.hintsAt, new Date().toISOString());
   await s.set(K.hintEvents, raw);
   return hints;
+}
+
+/** Am Tablet „Ausgeräumt“ getippt: Fertig-Meldung sofort weg, auch im Cache */
+export async function markEmptied(): Promise<DishwasherResponse | null> {
+  const s = db();
+  // nur 2 h merken: läuft nachts ein neues Programm, während kein Tablet nachfragt,
+  // soll dessen Ende morgens wieder als „fertig“ erscheinen
+  await s.set(K.emptied, new Date().toISOString(), { ex: 2 * 3600 });
+  await Promise.all([s.del(K.done), s.del(K.doneDoor), s.del(K.ran)]);
+  const cached = await s.get<DishwasherResponse>(K.cache);
+  if (!cached) return null;
+  const { doneAt: _d, ...rest } = cached;
+  const body: DishwasherResponse = { ...rest, state: cached.state === "finished" ? "ready" : cached.state };
+  await s.set(K.cache, body, { ex: 24 * 3600 });
+  return body;
 }
 
 /** Zustand mit Server-Cache (läuft: 2 min, sonst 10 min) */
