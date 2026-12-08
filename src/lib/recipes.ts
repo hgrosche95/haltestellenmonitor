@@ -11,18 +11,22 @@ export interface Recipe {
 }
 
 const KEY = "recipes:v1";
-let memory: Recipe[] = []; // Fallback ohne Redis (lokal)
+// Fallback ohne Redis (lokal): auf globalThis, weil im Dev-Modus jede Route ihr eigenes Modul hat
+const mem = ((globalThis as { __recipes?: { list: Recipe[]; show: { id: string; at: string } | null } }).__recipes ??= {
+  list: [],
+  show: null,
+});
 
 export async function listRecipes(): Promise<Recipe[]> {
   const db = store();
-  if (!db) return memory;
+  if (!db) return mem.list;
   return (await db.get<Recipe[]>(KEY)) ?? [];
 }
 
 async function save(list: Recipe[]) {
   const db = store();
   if (!db) {
-    memory = list;
+    mem.list = list;
     return;
   }
   await db.set(KEY, list);
@@ -40,6 +44,34 @@ export async function addRecipe(r: Omit<Recipe, "id" | "createdAt">): Promise<Re
   const list = await listRecipes();
   await save([recipe, ...list].slice(0, 100));
   return recipe;
+}
+
+export async function updateRecipe(id: string, r: Omit<Recipe, "id" | "createdAt">): Promise<Recipe | null> {
+  const list = await listRecipes();
+  const old = list.find((x) => x.id === id);
+  if (!old) return null;
+  const next: Recipe = {
+    ...old,
+    ...r,
+    title: r.title.trim().slice(0, 120) || old.title,
+    ingredients: r.ingredients.map((s) => s.trim()).filter(Boolean).slice(0, 80),
+    steps: r.steps.map((s) => s.trim()).filter(Boolean).slice(0, 60),
+  };
+  await save(list.map((x) => (x.id === id ? next : x)));
+  return next;
+}
+
+/** „Auf dem Tablet öffnen“: das Küchentablet fragt das regelmäßig ab */
+const SHOW = "recipes:show";
+export async function setShow(id: string) {
+  const db = store();
+  const v = { id, at: new Date().toISOString() };
+  if (db) await db.set(SHOW, v, { ex: 3600 });
+  else mem.show = v;
+}
+export async function getShow(): Promise<{ id: string; at: string } | null> {
+  const db = store();
+  return db ? ((await db.get<{ id: string; at: string }>(SHOW)) ?? null) : mem.show;
 }
 
 export async function deleteRecipe(id: string) {

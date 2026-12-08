@@ -686,6 +686,37 @@ export function Kitchen() {
 
   // Auf schmaleren Displays (z. B. Fire HD 8) zwei Ansichten: Kochen | Bahn & Heizung
   const [page, setPage] = useState<"cook" | "info">("cook");
+
+  // Rezepte vom Handy: Liste alle 2 min auffrischen, „Auf dem Tablet öffnen“ alle 30 s prüfen
+  const lastShow = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const refresh = setInterval(loadRecipes, 2 * 60_000);
+    const check = () =>
+      api<{ show: { id: string; at: string } | null }>("/api/recipes/show")
+        .then(async ({ show }) => {
+          const at = show?.at ?? null;
+          if (lastShow.current === undefined) {
+            lastShow.current = at; // beim Start nichts Altes öffnen
+            return;
+          }
+          if (!show || at === lastShow.current) return;
+          lastShow.current = at;
+          const d = await api<{ recipes: Recipe[] }>("/api/recipes");
+          setRecipes(d.recipes);
+          const r = d.recipes.find((x) => x.id === show.id);
+          if (r) {
+            setPage("cook");
+            setView({ kind: "recipe", r });
+          }
+        })
+        .catch(() => {});
+    check();
+    const poll = setInterval(check, 30_000);
+    return () => {
+      clearInterval(refresh);
+      clearInterval(poll);
+    };
+  }, [loadRecipes]);
   const [touched, setTouched] = useState(0);
   useEffect(() => {
     if (ringing) setPage("cook");

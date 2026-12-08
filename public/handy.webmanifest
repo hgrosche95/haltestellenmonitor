@@ -1,0 +1,22 @@
+{
+  "name": "Küche",
+  "short_name": "Küche",
+  "description": "Rezepte sammeln und daraus einkaufen",
+  "id": "/handy",
+  "start_url": "/handy",
+  "scope": "/handy",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e8ddd0",
+  "theme_color": "#e8ddd0",
+  "icons": [
+    { "src": "/handy-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/handy-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/handy-icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "/handy/teilen",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  }
+}

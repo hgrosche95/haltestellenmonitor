@@ -1,0 +1,468 @@
+/* Handy-Küche im Flat-White-Glas wie Wand und Küchentablet, für ~390 px Breite */
+.h-root {
+  --bg: #e8ddd0;
+  --card: rgba(255, 255, 255, 0.58);
+  --well: rgba(255, 255, 255, 0.55);
+  --ink: #12161d;
+  --muted: #434b58;
+  --line: rgba(18, 22, 29, 0.09);
+  --lamp: #f4c25b;
+  --lamp-ink: #2b1a02;
+  --late: #a3321f;
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 8px 10px -8px rgba(70, 20, 10, 0.22), 0 26px 60px -24px rgba(70, 20, 10, 0.28);
+  --well-shadow: inset 0 1px 2px rgba(70, 20, 10, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.8);
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Manrope Variable", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  user-select: text;
+  cursor: auto;
+}
+.h-blobs {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(70vw 60vw at 15% 12%, rgba(255, 214, 130, 0.55), transparent 70%),
+    radial-gradient(80vw 80vw at 100% 100%, rgba(140, 110, 90, 0.35), transparent 70%),
+    radial-gradient(60vw 50vw at 90% 0%, rgba(255, 255, 255, 0.7), transparent 70%);
+}
+.h-page {
+  position: relative;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.h-root button,
+.h-root input,
+.h-root textarea {
+  font: inherit;
+  color: inherit;
+}
+.h-root button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.h-root button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Kopf */
+.h-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 4px 4px;
+}
+.h-head h1 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.h-head span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: right;
+}
+.h-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -6px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.h-back button {
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+.h-back svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Flächen */
+.h-card {
+  background: var(--card);
+  box-shadow: var(--glass-shadow);
+  border-radius: 24px;
+}
+.h-sec {
+  padding: 16px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.h-sec h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.h-sec p {
+  margin: -4px 0 2px;
+  font-size: 14.5px;
+  color: var(--muted);
+}
+
+/* Knöpfe */
+.h-primary,
+.h-dark,
+.h-ghost {
+  min-height: 52px;
+  border: none;
+  border-radius: 999px;
+  padding: 0 22px;
+  font-size: 16px !important;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.h-primary {
+  background: var(--lamp);
+  color: var(--lamp-ink) !important;
+  box-shadow: 0 12px 30px -12px rgba(244, 194, 91, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  min-height: 56px;
+}
+.h-add span {
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1;
+}
+.h-dark {
+  background: var(--ink);
+  color: #faf3ec !important;
+}
+.h-ghost {
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+}
+.h-danger {
+  color: var(--late) !important;
+}
+.h-wide {
+  width: 100%;
+}
+.h-row {
+  display: flex;
+  gap: 8px;
+}
+.h-row > * {
+  flex: 1;
+}
+.h-row > .h-input {
+  flex: 3;
+}
+
+/* Eingaben */
+.h-input {
+  width: 100%;
+  min-height: 50px;
+  border: none;
+  border-radius: 16px;
+  padding: 12px 16px;
+  background: var(--well);
+  box-shadow: var(--well-shadow);
+  font-size: 16px !important;
+  font-weight: 500;
+  outline: none;
+}
+.h-input:focus {
+  box-shadow: var(--well-shadow), 0 0 0 2px var(--ink);
+}
+.h-area {
+  resize: vertical;
+  line-height: 1.5;
+}
+.h-search {
+  border-radius: 999px;
+}
+.h-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.h-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 800;
+}
+.h-form label small {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Liste */
+.h-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.h-item {
+  border: none;
+  text-align: left;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.h-item b {
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+.h-item small {
+  font-size: 13.5px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.h-item:active {
+  transform: scale(0.99);
+}
+.h-help {
+  padding: 18px;
+}
+.h-help p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+.h-empty {
+  text-align: center;
+  color: var(--muted);
+  margin-top: 30vh;
+}
+
+/* Hinweise */
+.h-note,
+.h-saved,
+.h-err {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.h-note {
+  background: rgba(244, 194, 91, 0.25);
+}
+.h-saved {
+  background: var(--ink);
+  color: #faf3ec;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.h-saved span {
+  color: var(--lamp);
+  font-weight: 800;
+}
+.h-err {
+  background: rgba(163, 50, 31, 0.12);
+  color: var(--late);
+}
+
+/* Rezept */
+.h-rhead {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 4px;
+}
+.h-rhead h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.h-rhead span {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.h-rhead a {
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 14.5px;
+  text-underline-offset: 0.2em;
+  margin-top: 4px;
+}
+.h-ing {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.h-ing li + li {
+  border-top: 1px solid var(--line);
+}
+.h-ing button {
+  width: 100%;
+  min-height: 52px;
+  border: none;
+  background: transparent;
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font-size: 16.5px;
+  font-weight: 600;
+  padding: 6px 2px;
+}
+.h-box {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(18, 22, 29, 0.35);
+  display: grid;
+  place-items: center;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+.h-box svg {
+  width: 15px;
+  height: 15px;
+}
+.h-ing button.have {
+  color: var(--muted);
+}
+.h-ing button.have > span:nth-child(2) {
+  text-decoration: line-through;
+}
+.h-ing button.have .h-box {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #faf3ec;
+}
+.h-ing em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+}
+.h-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 16px;
+}
+.h-steps li::marker {
+  font-weight: 800;
+  color: var(--muted);
+}
+.h-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* untere Leiste: fehlende Zutaten in die Notiz */
+.h-dock {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: min(528px, calc(100% - 24px));
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 999px;
+  background: rgba(250, 246, 241, 0.96);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 18px 40px -12px rgba(40, 20, 10, 0.45);
+}
+.h-dock span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.h-dock b {
+  font-size: 16px;
+}
+.h-dock small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.h-dock .h-dark,
+.h-dock .h-ghost {
+  min-height: 48px;
+  padding: 0 18px;
+}
+
+/* Rückmeldungen */
+.h-busy,
+.h-toast {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  max-width: calc(100% - 32px);
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #faf3ec;
+  font-size: 14.5px;
+  font-weight: 700;
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.45);
+  animation: h-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.h-busy {
+  top: max(16px, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.h-toast {
+  bottom: 92px;
+  text-align: center;
+}
+.h-spin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(250, 243, 236, 0.3);
+  border-top-color: var(--lamp);
+  animation: h-spin 0.8s linear infinite;
+}
+@keyframes h-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes h-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .h-root * {
+    animation-duration: 0.01s !important;
+    transition-duration: 0.01s !important;
+  }
+}
