@@ -31,6 +31,7 @@ export interface ViewModel {
   climate?: ClimateResponse | null;
   reloadClimate?: () => void;
   dishwasher?: DishwasherResponse | null;
+  reloadDishwasher?: () => void;
 }
 
 /* ---------------- gemeinsame Aufbereitung ---------------- */

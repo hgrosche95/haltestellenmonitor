@@ -22,6 +22,7 @@ import {
   type Dep,
   type ViewModel,
 } from "./designs";
+import { useEmptyDishwasher } from "./dishwasher";
 import { LeaveButton, LightSheet, statusNote, useLongPress, useSmartHome, type SmartDevice, type SmartHome } from "./smarthome";
 import { DishIcon, DropIcon, LampIcon, PendantIcon, RadiatorIcon, ScheduleIcon, StripIcon, WindowIcon } from "./icons";
 
@@ -407,7 +408,7 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
 
       <aside className="w-side">
         {home && <MusicCard home={home} />}
-        {vm.dishwasher && <DishwasherCard dw={vm.dishwasher} now={vm.now} />}
+        {vm.dishwasher && <DishwasherCard dw={vm.dishwasher} now={vm.now} onEmptied={vm.reloadDishwasher} />}
         {vm.climate && (
           <section className="w-card w-heat">
             <div className="w-heat-head">
@@ -449,6 +450,7 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
           now={vm.now}
           onClose={() => setOpenRoom(null)}
           onClimate={() => vm.reloadClimate?.()}
+          onDwEmptied={vm.reloadDishwasher}
         />
       )}
       {openLamp && home && (
@@ -553,8 +555,9 @@ function DishwasherPills({ dw }: { dw: DishwasherResponse }) {
 }
 
 /** Zuhause: Karte, solange sie läuft, fertig ist oder etwas fehlt */
-function DishwasherCard({ dw, now }: { dw: DishwasherResponse; now: number }) {
+function DishwasherCard({ dw, now, onEmptied }: { dw: DishwasherResponse; now: number; onEmptied?: () => void }) {
   const done = dwDone(dw);
+  const { empty, busy: emptying, failed } = useEmptyDishwasher(onEmptied);
   // Stand älter als 20 min (Tablet offline o. Ä.): nicht mehr als „läuft“ zeigen
   const fresh = now - Date.parse(dw.updatedAt) < 20 * 60_000;
   const busy = fresh && (dw.state === "running" || dw.state === "paused" || dw.state === "delayed");
@@ -567,7 +570,14 @@ function DishwasherCard({ dw, now }: { dw: DishwasherResponse; now: number }) {
 
   let big: string;
   let side: React.ReactNode = null;
-  if (done) big = "Fertig – ausräumen";
+  if (done) {
+    big = failed ? "Fertig – nicht gespeichert, nochmal" : "Fertig – ausräumen";
+    side = (
+      <button type="button" className="w-dw-empty" onClick={empty} disabled={emptying}>
+        {emptying ? "…" : "Ausgeräumt"}
+      </button>
+    );
+  }
   else if (dw.state === "delayed") big = startIn !== undefined ? `startet um ${fmtTime(now + startIn * 1000)}` : "Startzeit gesetzt";
   else if (dw.state === "paused") big = "pausiert";
   else if (dw.state === "action") big = "Bitte an der Maschine nachsehen";
@@ -799,6 +809,7 @@ function RoomWindow({
   now,
   onClose,
   onClimate,
+  onDwEmptied,
 }: {
   zone: string;
   room?: ClimateRoom;
@@ -808,7 +819,9 @@ function RoomWindow({
   now: number;
   onClose: () => void;
   onClimate: () => void;
+  onDwEmptied?: () => void;
 }) {
+  const dwEmpty = useEmptyDishwasher(onDwEmptied);
   const label = FLOOR_PLAN.zones.find((z) => z.room === zone)?.label ?? zone;
   const [target, setTarget] = useState<number | null>(room?.target ?? null);
   const [busy, setBusy] = useState(false);
@@ -992,6 +1005,11 @@ function RoomWindow({
                       <b>Spülmaschine</b>
                       <small className={dwDone(dw) || dw.hints.length ? "warn" : ""}>{dwLine(dw, now)}</small>
                     </span>
+                    {dwDone(dw) && (
+                      <button type="button" className="w-rw-toggle" onClick={dwEmpty.empty} disabled={dwEmpty.busy}>
+                        {dwEmpty.busy ? "…" : "Ausgeräumt"}
+                      </button>
+                    )}
                   </div>
                 </>
               )}
