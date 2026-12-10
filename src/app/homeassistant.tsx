@@ -45,8 +45,8 @@ function installMock() {
     status: "ready",
     error: null,
     entities: {
-      "light.deckenlampe": { s: "on", a: { friendly_name: "Deckenlampe", brightness: 153, supported_color_modes: ["brightness"] } },
-      "light.led_leiste": { s: "off", a: { friendly_name: "LED-Leiste", supported_color_modes: ["brightness"] } },
+      "light.wohnzimmer_lampe": { s: "on", a: { friendly_name: "Wohnzimmer Lampe", brightness: 153, supported_color_modes: ["color_temp", "hs"] } },
+      "light.schlafzimmer": { s: "off", a: { friendly_name: "Schlafzimmer", supported_color_modes: ["color_temp", "hs"] } },
       "media_player.wohnzimmer_wohnzimmer": { s: "playing", a: { friendly_name: "Wohnzimmer", volume_level: 0.25 } },
       "media_player.esszimmer_esszimmer": { s: "paused", a: { friendly_name: "Esszimmer", volume_level: 0.15 } },
     },
@@ -123,7 +123,7 @@ export function haDevices(ha: HomeAssistant): SmartDevice[] {
       out.push({
         id: HA_PREFIX + id,
         name: nameOf(undefined, e, id),
-        room: null,
+        room: HOME_ASSISTANT.lightRooms[id] ?? null,
         kind: "light",
         on: e.s === "on",
         level: e.s === "on" && b !== null ? Math.max(1, Math.round(b / 2.55)) : null,

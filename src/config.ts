@@ -257,13 +257,20 @@ export interface HaDevice {
 /**
  * Home Assistant (nur in der Android-App, Verbindung siehe docs/android-app.md).
  * Was hier steht, steuert die App über Home Assistant statt über Google Home:
- * Gibt es in Home Assistant Lampen, Steckdosen oder Lautsprecher, ersetzen sie
- * die gleiche Geräteart aus Google Home. Ist Home Assistant nicht erreichbar,
- * übernimmt wieder Google Home.
+ * Lampen und Steckdosen ersetzen das gleichnamige Gerät aus Google Home,
+ * Lautsprecher aus Home Assistant ersetzen alle Lautsprecher aus Google Home.
+ * Ist Home Assistant nicht erreichbar, übernimmt wieder Google Home.
  */
 export const HOME_ASSISTANT = {
   /** alle Lampen (light.*) automatisch übernehmen */
   allLights: true,
+  /** Raum je Lampe (wie in Google Home); ohne Eintrag zählt der Name, sonst Wohnzimmer */
+  lightRooms: {
+    "light.schlafzimmer": "Schlafzimmer",
+    "light.spiegel": "Bad",
+    "light.balkon_1": "Balkon",
+    "light.balkon_2": "Balkon",
+  } as Record<string, string>,
   /** Lautsprecher (media_player.*) */
   speakers: [
     { entity: "media_player.wohnzimmer_wohnzimmer", name: "Sonos Wohnzimmer", room: "Wohnzimmer" },

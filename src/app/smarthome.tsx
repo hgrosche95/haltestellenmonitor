@@ -115,14 +115,20 @@ export function useSmartHome(): { state: SmartState; bridge: HomeBridge } | null
 }
 
 /**
- * Geräte aus Home Assistant ersetzen die gleiche Geräteart aus Google Home
- * (z. B. Lautsprecher); der Rest bleibt bei Google Home.
+ * Geräte aus Home Assistant ersetzen das gleichnamige Gerät aus Google Home;
+ * Lautsprecher aus Home Assistant ersetzen alle aus Google Home (dort heißen
+ * die Sonos anders). Der Rest, z. B. eine Lampe ohne IKEA-Gateway, bleibt bei Google Home.
  */
 function withHomeAssistant(google: { state: SmartState; bridge: HomeBridge } | null, ha: HomeAssistant) {
   const fromHa = haDevices(ha);
   if (fromHa.length === 0) return google;
-  const kinds = new Set(fromHa.map((d) => d.kind));
-  const fromGoogle = google?.state.status === "ready" ? google.state.devices.filter((d) => !kinds.has(d.kind)) : [];
+  const key = (n: string) => n.trim().toLowerCase();
+  const names = new Set(fromHa.map((d) => key(d.name)));
+  const haSpeakers = fromHa.some((d) => d.kind === "speaker");
+  const fromGoogle =
+    google?.state.status === "ready"
+      ? google.state.devices.filter((d) => !names.has(key(d.name)) && !(haSpeakers && d.kind === "speaker"))
+      : [];
   const cmd = haCommands(ha);
   const isHa = (id: string) => id.startsWith(HA_PREFIX);
   const g = google?.bridge;
