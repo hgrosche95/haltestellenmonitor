@@ -103,9 +103,12 @@ zurück) und dann den Home-Knopf drücken.
 
 ## Home Assistant (optional)
 
-Die App kann sich zusätzlich mit Home Assistant im Heimnetz verbinden. Die
-Werte erscheinen auf der Zuhause-Seite in der Karte „Zuhause“. Welche Werte
-das sind, steht in `src/config.ts` → `HOME_ASSISTANT.sensors`.
+Die App kann Geräte zusätzlich über Home Assistant im Heimnetz steuern. Das
+geht meist direkt im Heimnetz und ist schneller als der Weg über Google. Welche
+Geräte das sind, steht in `src/config.ts` → `HOME_ASSISTANT`: alle Lampen
+(`allLights`), die Lautsprecher (`speakers`) und Steckdosen (`plugs`). Gibt es
+eine Geräteart in Home Assistant, ersetzt sie dieselbe Art aus Google Home. Ist
+Home Assistant nicht erreichbar, steuert die App wieder über Google Home.
 
 1. In Home Assistant links unten auf dein **Profil** → Reiter **Sicherheit** →
    **Langlebige Zugangs-Token** → **Token erstellen** (Name z. B. „Wandtablet“).

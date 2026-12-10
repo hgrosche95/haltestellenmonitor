@@ -1662,30 +1662,3 @@
   bottom: auto;
   right: calc(var(--u) * 2.6);
 }
-
-/* Karte „Zuhause“: Werte aus Home Assistant */
-.w-ha-list {
-  display: grid;
-  gap: calc(var(--u) * 0.5);
-  margin: 0;
-}
-.w-ha-list > div {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: calc(var(--u) * 1);
-}
-.w-ha-list dt {
-  font-size: calc(var(--u) * 1.4);
-  color: var(--muted);
-}
-.w-ha-list dd {
-  margin: 0;
-  font-size: calc(var(--u) * 1.75);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-/* nur so hoch wie der Inhalt – den Rest der Spalte behalten Musik und Heizung */
-.w-ha {
-  flex: 0 0 auto;
-}

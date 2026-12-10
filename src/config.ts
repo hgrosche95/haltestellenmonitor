@@ -245,25 +245,32 @@ export const SMART_HOME = {
   keepOnWhenLeaving: [] as string[],
 };
 
-export interface HaSensor {
+export interface HaDevice {
   /** Entitäts-ID aus Home Assistant (Einstellungen → Entitäten) */
   entity: string;
-  /** Anzeigename auf dem Monitor */
-  label: string;
-  /** Nachkommastellen (Standard: 0 ab 100, sonst 1) */
-  digits?: number;
+  /** Anzeigename auf dem Monitor (Standard: Name aus Home Assistant) */
+  name?: string;
+  /** Heizzone aus FLOOR_PLAN.zones, z. B. "Wohnzimmer" */
+  room?: string;
 }
 
 /**
  * Home Assistant (nur in der Android-App, Verbindung siehe docs/android-app.md).
- * sensors: Werte für die Karte „Zuhause“ in dieser Reihenfolge; Einträge,
- * die es in Home Assistant (noch) nicht gibt, werden ausgeblendet.
+ * Was hier steht, steuert die App über Home Assistant statt über Google Home:
+ * Gibt es in Home Assistant Lampen, Steckdosen oder Lautsprecher, ersetzen sie
+ * die gleiche Geräteart aus Google Home. Ist Home Assistant nicht erreichbar,
+ * übernimmt wieder Google Home.
  */
 export const HOME_ASSISTANT = {
-  sensors: [
-    { entity: "person.h_grosche", label: "Henrik" },
-    // folgen: Solar (Wechselrichter), CO₂/Feinstaub (ALPSTUGA), Raumtemperaturen (TIMMERFLOTTE)
-  ] as HaSensor[],
+  /** alle Lampen (light.*) automatisch übernehmen */
+  allLights: true,
+  /** Lautsprecher (media_player.*) */
+  speakers: [
+    { entity: "media_player.wohnzimmer_wohnzimmer", name: "Sonos Wohnzimmer", room: "Wohnzimmer" },
+    { entity: "media_player.esszimmer_esszimmer", name: "Sonos Esszimmer", room: "Küche" },
+  ] as HaDevice[],
+  /** Steckdosen (switch.*), z. B. die LSC-Steckdose, sobald sie in Home Assistant ist */
+  plugs: [] as HaDevice[],
 };
 
 /**

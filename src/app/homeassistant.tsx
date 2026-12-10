@@ -4,17 +4,19 @@
  * Home Assistant im Heimnetz.
  * Die Verbindung hält die Android-App (window.HaBridge), weil die Anzeige über
  * HTTPS läuft und Home Assistant lokal nur HTTP spricht. Im normalen Browser
- * gibt es die Brücke nicht und alles hier bleibt unsichtbar.
+ * gibt es die Brücke nicht; dann bleibt alles bei Google Home.
+ * Welche Geräte über Home Assistant laufen, steht in config.ts (HOME_ASSISTANT).
  * Zum Ausprobieren im Browser: ?ha=mock
  */
 
 import { useEffect, useState } from "react";
-import { HOME_ASSISTANT, type HaSensor } from "@/config";
+import { HOME_ASSISTANT, type HaDevice } from "@/config";
+import type { SmartDevice } from "./smarthome";
 
 export interface HaEntity {
-  /** Zustand, z. B. "home", "21.5", "playing" */
+  /** Zustand, z. B. "on", "playing", "unavailable" */
   s: string;
-  /** Attribute, z. B. unit_of_measurement, friendly_name */
+  /** Attribute, z. B. brightness, volume_level, friendly_name */
   a: Record<string, unknown>;
 }
 
@@ -39,24 +41,45 @@ declare global {
 
 function installMock() {
   if (window.HaBridge) return;
-  const state: HaState = {
+  let state: HaState = {
     status: "ready",
     error: null,
     entities: {
-      "person.h_grosche": { s: "home", a: { friendly_name: "Henrik" } },
-      "sensor.solar_leistung": { s: "412", a: { unit_of_measurement: "W", friendly_name: "Solar" } },
-      "sensor.wohnzimmer_co2": { s: "860", a: { unit_of_measurement: "ppm", friendly_name: "CO₂ Wohnzimmer" } },
+      "light.deckenlampe": { s: "on", a: { friendly_name: "Deckenlampe", brightness: 153, supported_color_modes: ["brightness"] } },
+      "light.led_leiste": { s: "off", a: { friendly_name: "LED-Leiste", supported_color_modes: ["brightness"] } },
+      "media_player.wohnzimmer_wohnzimmer": { s: "playing", a: { friendly_name: "Wohnzimmer", volume_level: 0.25 } },
+      "media_player.esszimmer_esszimmer": { s: "paused", a: { friendly_name: "Esszimmer", volume_level: 0.15 } },
     },
+  };
+  const set = (id: string, s: string | null, a: Record<string, unknown> = {}) => {
+    const e = state.entities[id];
+    if (!e) return;
+    state = { ...state, entities: { ...state.entities, [id]: { s: s ?? e.s, a: { ...e.a, ...a } } } };
+    setTimeout(() => window.dispatchEvent(new CustomEvent("homeassistant", { detail: state })), 250);
   };
   window.HaBridge = {
     getState: () => JSON.stringify(state),
-    callService: (domain, service, data) => console.info("HA mock", domain, service, data),
+    callService: (_domain, service, json) => {
+      const d = JSON.parse(json) as { entity_id: string; brightness_pct?: number; volume_level?: number };
+      const id = d.entity_id;
+      if (service === "turn_on") set(id, "on", d.brightness_pct !== undefined ? { brightness: Math.round(d.brightness_pct * 2.55) } : {});
+      else if (service === "turn_off") set(id, "off");
+      else if (service === "media_play") set(id, "playing");
+      else if (service === "media_pause") set(id, "paused");
+      else if (service === "volume_set") set(id, null, { volume_level: d.volume_level });
+    },
   };
 }
 
 /* ---------- Hook ---------- */
 
-export function useHomeAssistant(): { state: HaState; call: (domain: string, service: string, data: object) => void } | null {
+export interface HomeAssistant {
+  state: HaState;
+  call: (domain: string, service: string, data: Record<string, unknown>) => void;
+}
+
+/** Verbindung zu Home Assistant; null, solange sie nicht steht (dann gilt Google Home) */
+export function useHomeAssistant(): HomeAssistant | null {
   const [state, setState] = useState<HaState | null>(null);
 
   useEffect(() => {
@@ -73,51 +96,90 @@ export function useHomeAssistant(): { state: HaState; call: (domain: string, ser
     return () => window.removeEventListener("homeassistant", onEvent);
   }, []);
 
-  if (!state || state.status === "unconfigured" || typeof window === "undefined" || !window.HaBridge) return null;
+  if (!state || state.status !== "ready" || typeof window === "undefined" || !window.HaBridge) return null;
   const bridge = window.HaBridge;
   return { state, call: (domain, service, data) => bridge.callService(domain, service, JSON.stringify(data)) };
 }
 
-export type HomeAssistant = NonNullable<ReturnType<typeof useHomeAssistant>>;
+/* ---------- Geräte für die Zuhause-Seite ---------- */
 
-/* ---------- Anzeige ---------- */
+/** Geräte-IDs aus Home Assistant beginnen mit "ha:", damit die Befehle richtig landen */
+export const HA_PREFIX = "ha:";
 
-const PERSON_WORDS: Record<string, string> = { home: "zu Hause", not_home: "unterwegs" };
+const gone = (e: HaEntity | undefined): e is undefined => !e || e.s === "unavailable" || e.s === "unknown";
+const nameOf = (cfg: HaDevice | undefined, e: HaEntity, id: string) =>
+  cfg?.name ?? (typeof e.a.friendly_name === "string" ? e.a.friendly_name : id);
 
-/** Text für einen Sensor, z. B. "412 W", "zu Hause"; null = (noch) nicht da */
-export function sensorText(sensor: HaSensor, e: HaEntity | undefined): string | null {
-  if (!e || e.s === "unavailable" || e.s === "unknown") return null;
-  if (sensor.entity.startsWith("person.") || sensor.entity.startsWith("device_tracker.")) return PERSON_WORDS[e.s] ?? e.s;
-  const n = Number(e.s);
-  const unit = (e.a.unit_of_measurement as string | undefined) ?? "";
-  if (Number.isFinite(n)) {
-    const digits = sensor.digits ?? (Math.abs(n) >= 100 ? 0 : 1);
-    return `${n.toLocaleString("de-DE", { maximumFractionDigits: digits })}${unit ? ` ${unit}` : ""}`;
+/** Lampen, Steckdosen und Lautsprecher aus Home Assistant im Format der Zuhause-Seite */
+export function haDevices(ha: HomeAssistant): SmartDevice[] {
+  const { entities } = ha.state;
+  const out: SmartDevice[] = [];
+
+  if (HOME_ASSISTANT.allLights) {
+    for (const [id, e] of Object.entries(entities)) {
+      if (!id.startsWith("light.") || gone(e)) continue;
+      const modes = Array.isArray(e.a.supported_color_modes) ? (e.a.supported_color_modes as string[]) : [];
+      const b = typeof e.a.brightness === "number" ? e.a.brightness : null;
+      out.push({
+        id: HA_PREFIX + id,
+        name: nameOf(undefined, e, id),
+        room: null,
+        kind: "light",
+        on: e.s === "on",
+        level: e.s === "on" && b !== null ? Math.max(1, Math.round(b / 2.55)) : null,
+        dimmable: modes.some((m) => m !== "onoff"),
+      });
+    }
   }
-  return e.s;
+
+  for (const cfg of HOME_ASSISTANT.plugs) {
+    const e = entities[cfg.entity];
+    if (gone(e)) continue;
+    out.push({ id: HA_PREFIX + cfg.entity, name: nameOf(cfg, e, cfg.entity), room: cfg.room ?? null, kind: "plug", on: e.s === "on", level: null, dimmable: false });
+  }
+
+  for (const cfg of HOME_ASSISTANT.speakers) {
+    const e = entities[cfg.entity];
+    if (gone(e)) continue;
+    out.push({
+      id: HA_PREFIX + cfg.entity,
+      name: nameOf(cfg, e, cfg.entity),
+      room: cfg.room ?? null,
+      kind: "speaker",
+      on: e.s !== "off",
+      level: null,
+      dimmable: false,
+      playing: e.s === "playing",
+      volume: typeof e.a.volume_level === "number" ? Math.round(e.a.volume_level * 100) : null,
+      media: true,
+    });
+  }
+  return out;
 }
 
-/** Karte „Zuhause“: die in config.ts gewählten Werte aus Home Assistant */
-export function HaSensorsCard({ ha }: { ha: HomeAssistant }) {
-  const rows = HOME_ASSISTANT.sensors
-    .map((s) => ({ s, text: sensorText(s, ha.state.entities[s.entity]) }))
-    .filter((r): r is { s: HaSensor; text: string } => r.text !== null);
-  if (ha.state.status === "ready" && rows.length === 0) return null;
-
-  return (
-    <section className="w-card w-heat w-ha">
-      <div className="w-heat-head">
-        <b>Zuhause</b>
-        <span>{ha.state.status === "ready" ? "" : ha.state.status === "connecting" ? "verbinde …" : "offline"}</span>
-      </div>
-      <dl className="w-ha-list">
-        {rows.map(({ s, text }) => (
-          <div key={s.entity}>
-            <dt>{s.label}</dt>
-            <dd>{text}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
+/** Befehle der Zuhause-Seite in Home-Assistant-Dienste übersetzen */
+export function haCommands(ha: HomeAssistant) {
+  const entity = (id: string) => id.slice(HA_PREFIX.length);
+  const domain = (id: string) => entity(id).split(".")[0];
+  return {
+    setOn(id: string, on: boolean) {
+      const d = domain(id);
+      // Sonos lässt sich nicht ausschalten, nur anhalten
+      if (d === "media_player") return ha.call(d, on ? "media_play" : "media_pause", { entity_id: entity(id) });
+      ha.call(d, on ? "turn_on" : "turn_off", { entity_id: entity(id) });
+    },
+    setLevel(id: string, percent: number) {
+      if (percent <= 0) return ha.call("light", "turn_off", { entity_id: entity(id) });
+      ha.call("light", "turn_on", { entity_id: entity(id), brightness_pct: Math.round(percent) });
+    },
+    setPlaying(id: string, play: boolean) {
+      ha.call("media_player", play ? "media_play" : "media_pause", { entity_id: entity(id) });
+    },
+    skip(id: string, direction: number) {
+      ha.call("media_player", direction < 0 ? "media_previous_track" : "media_next_track", { entity_id: entity(id) });
+    },
+    setVolume(id: string, percent: number) {
+      ha.call("media_player", "volume_set", { entity_id: entity(id), volume_level: Math.max(0, Math.min(100, percent)) / 100 });
+    },
+  };
 }
