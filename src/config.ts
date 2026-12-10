@@ -245,6 +245,41 @@ export const SMART_HOME = {
   keepOnWhenLeaving: [] as string[],
 };
 
+export interface HaDevice {
+  /** Entitäts-ID aus Home Assistant (Einstellungen → Entitäten) */
+  entity: string;
+  /** Anzeigename auf dem Monitor (Standard: Name aus Home Assistant) */
+  name?: string;
+  /** Heizzone aus FLOOR_PLAN.zones, z. B. "Wohnzimmer" */
+  room?: string;
+}
+
+/**
+ * Home Assistant (nur in der Android-App, Verbindung siehe docs/android-app.md).
+ * Was hier steht, steuert die App über Home Assistant statt über Google Home:
+ * Lampen und Steckdosen ersetzen das gleichnamige Gerät aus Google Home,
+ * Lautsprecher aus Home Assistant ersetzen alle Lautsprecher aus Google Home.
+ * Ist Home Assistant nicht erreichbar, übernimmt wieder Google Home.
+ */
+export const HOME_ASSISTANT = {
+  /** alle Lampen (light.*) automatisch übernehmen */
+  allLights: true,
+  /** Raum je Lampe (wie in Google Home); ohne Eintrag zählt der Name, sonst Wohnzimmer */
+  lightRooms: {
+    "light.schlafzimmer": "Schlafzimmer",
+    "light.spiegel": "Bad",
+    "light.balkon_1": "Balkon",
+    "light.balkon_2": "Balkon",
+  } as Record<string, string>,
+  /** Lautsprecher (media_player.*) */
+  speakers: [
+    { entity: "media_player.wohnzimmer_wohnzimmer", name: "Sonos Wohnzimmer", room: "Wohnzimmer" },
+    { entity: "media_player.esszimmer_esszimmer", name: "Sonos Esszimmer", room: "Küche" },
+  ] as HaDevice[],
+  /** Steckdosen (switch.*), z. B. die LSC-Steckdose, sobald sie in Home Assistant ist */
+  plugs: [] as HaDevice[],
+};
+
 /**
  * Grundriss für die Zuhause-Seite (Entwurf „Wohnraum“). Koordinaten im
  * Grundriss-Raster (siehe wohnraum.tsx, Floorplanner-Vorlage).

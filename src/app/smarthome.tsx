@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * Lampen & Steckdosen über Google Home.
+ * Lampen & Steckdosen über Google Home, wo vorhanden über Home Assistant
+ * (siehe homeassistant.tsx).
  * Die Steuerung läuft in der Android-App (window.HomeBridge); im normalen
  * Browser gibt es die Brücke nicht und die Karte bleibt unsichtbar.
  * Zum Ausprobieren im Browser: ?smarthome=mock
@@ -9,6 +10,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SMART_HOME } from "@/config";
+import { HA_PREFIX, haCommands, haDevices, useHomeAssistant, type HomeAssistant } from "./homeassistant";
 
 export interface SmartDevice {
   id: string;
@@ -92,6 +94,7 @@ function installMock() {
 
 export function useSmartHome(): { state: SmartState; bridge: HomeBridge } | null {
   const [state, setState] = useState<SmartState | null>(null);
+  const ha = useHomeAssistant();
 
   useEffect(() => {
     if (new URLSearchParams(location.search).get("smarthome") === "mock") installMock();
@@ -107,8 +110,44 @@ export function useSmartHome(): { state: SmartState; bridge: HomeBridge } | null
     return () => window.removeEventListener("smarthome", onEvent);
   }, []);
 
-  if (!state || typeof window === "undefined" || !window.HomeBridge) return null;
-  return { state, bridge: window.HomeBridge };
+  const google = state && typeof window !== "undefined" && window.HomeBridge ? { state, bridge: window.HomeBridge } : null;
+  return ha ? withHomeAssistant(google, ha) : google;
+}
+
+/**
+ * Geräte aus Home Assistant ersetzen das gleichnamige Gerät aus Google Home;
+ * Lautsprecher aus Home Assistant ersetzen alle aus Google Home (dort heißen
+ * die Sonos anders). Der Rest, z. B. eine Lampe ohne IKEA-Gateway, bleibt bei Google Home.
+ */
+function withHomeAssistant(google: { state: SmartState; bridge: HomeBridge } | null, ha: HomeAssistant) {
+  const fromHa = haDevices(ha);
+  if (fromHa.length === 0) return google;
+  const key = (n: string) => n.trim().toLowerCase();
+  const names = new Set(fromHa.map((d) => key(d.name)));
+  const haSpeakers = fromHa.some((d) => d.kind === "speaker");
+  const fromGoogle =
+    google?.state.status === "ready"
+      ? google.state.devices.filter((d) => !names.has(key(d.name)) && !(haSpeakers && d.kind === "speaker"))
+      : [];
+  const cmd = haCommands(ha);
+  const isHa = (id: string) => id.startsWith(HA_PREFIX);
+  const g = google?.bridge;
+  const bridge: HomeBridge = {
+    getState: () => JSON.stringify(state),
+    requestAccess: () => g?.requestAccess(),
+    setOn: (id, on) => (isHa(id) ? cmd.setOn(id, on) : g?.setOn(id, on)),
+    setLevel: (id, p) => (isHa(id) ? cmd.setLevel(id, p) : g?.setLevel(id, p)),
+    setPlaying: (id, play) => (isHa(id) ? cmd.setPlaying(id, play) : g?.setPlaying?.(id, play)),
+    skip: (id, dir) => (isHa(id) ? cmd.skip(id, dir) : g?.skip?.(id, dir)),
+    setVolume: (id, p) => (isHa(id) ? cmd.setVolume(id, p) : g?.setVolume?.(id, p)),
+  };
+  const state: SmartState = {
+    status: "ready",
+    devices: [...fromGoogle, ...fromHa],
+    error: google?.state.status === "ready" ? google.state.error : null,
+    diagnostics: google?.state.diagnostics,
+  };
+  return { state, bridge };
 }
 
 export type SmartHome = NonNullable<ReturnType<typeof useSmartHome>>;

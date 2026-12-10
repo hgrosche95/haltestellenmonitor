@@ -1,0 +1,178 @@
+package de.hgrosche.haltestellenmonitor
+
+import android.util.Log
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Verbindung zu Home Assistant im Heimnetz über die WebSocket-API.
+ *
+ * Die App hält die Verbindung (statt der Webseite), weil die Anzeige über
+ * HTTPS geladen wird und Home Assistant lokal nur HTTP spricht.
+ * Adresse und Token stehen in local.properties (HA_URL, HA_TOKEN).
+ *
+ * Zustand für die Seite: {status, entities: {entity_id: {s, a}}, error}
+ *   status: unconfigured | connecting | ready | error
+ */
+class HomeAssistantClient(private val baseUrl: String, private val token: String) {
+
+    data class State(
+        val status: String,
+        val entities: Map<String, JSONObject> = emptyMap(),
+        val error: String? = null,
+    ) {
+        fun toJson(): String = JSONObject()
+            .put("status", status)
+            .put("entities", JSONObject(entities as Map<*, *>))
+            .put("error", error ?: JSONObject.NULL)
+            .toString()
+    }
+
+    private val configured = baseUrl.isNotBlank() && token.isNotBlank()
+    private val _state = MutableStateFlow(State(if (configured) "connecting" else "unconfigured"))
+    val state: StateFlow<State> = _state.asStateFlow()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val http = OkHttpClient.Builder()
+        .pingInterval(30, TimeUnit.SECONDS) // erkennt tote Verbindungen
+        .build()
+    private val nextId = AtomicInteger(1)
+    private val entities = LinkedHashMap<String, JSONObject>()
+    private var socket: WebSocket? = null
+    private var retryJob: Job? = null
+    private var backoffMs = 5_000L
+    private var started = false
+
+    fun start() {
+        if (!configured || started) return
+        started = true
+        connect()
+    }
+
+    /** Dienst aufrufen, z. B. ("media_player", "media_play_pause", {"entity_id": "…"}). */
+    fun callService(domain: String, service: String, data: JSONObject) {
+        val ws = socket ?: return
+        ws.send(
+            JSONObject()
+                .put("id", nextId.getAndIncrement())
+                .put("type", "call_service")
+                .put("domain", domain)
+                .put("service", service)
+                .put("service_data", data)
+                .toString(),
+        )
+    }
+
+    private fun connect() {
+        val wsUrl = baseUrl.trimEnd('/').replaceFirst(Regex("^http"), "ws") + "/api/websocket"
+        _state.value = _state.value.copy(status = "connecting")
+        socket = http.newWebSocket(Request.Builder().url(wsUrl).build(), Listener())
+    }
+
+    private fun scheduleReconnect(reason: String) {
+        socket = null
+        _state.value = _state.value.copy(status = "error", error = reason)
+        retryJob?.cancel()
+        retryJob = scope.launch {
+            delay(backoffMs)
+            backoffMs = (backoffMs * 2).coerceAtMost(60_000L)
+            connect()
+        }
+    }
+
+    private fun publish() {
+        _state.value = State("ready", LinkedHashMap(entities), null)
+    }
+
+    private inner class Listener : WebSocketListener() {
+        override fun onMessage(webSocket: WebSocket, text: String) {
+            val msg = runCatching { JSONObject(text) }.getOrNull() ?: return
+            when (msg.optString("type")) {
+                "auth_required" -> webSocket.send(
+                    JSONObject().put("type", "auth").put("access_token", token).toString(),
+                )
+                "auth_ok" -> {
+                    backoffMs = 5_000L
+                    webSocket.send(
+                        JSONObject().put("id", nextId.getAndIncrement()).put("type", "subscribe_entities").toString(),
+                    )
+                }
+                "auth_invalid" -> {
+                    // falsches Token: nicht dauernd neu versuchen
+                    _state.value = State("error", error = "Home Assistant: Token ungültig")
+                    webSocket.close(1000, null)
+                    started = false
+                }
+                "event" -> synchronized(entities) {
+                    applyDiff(msg.optJSONObject("event") ?: return)
+                    publish()
+                }
+                "result" -> if (!msg.optBoolean("success", true)) {
+                    Log.w(TAG, "Fehler: ${msg.optJSONObject("error")}")
+                }
+            }
+        }
+
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            if (started) scheduleReconnect("Verbindung geschlossen")
+        }
+
+        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            Log.w(TAG, "Verbindung fehlgeschlagen", t)
+            if (started) scheduleReconnect("Home Assistant nicht erreichbar")
+        }
+    }
+
+    /**
+     * subscribe_entities schickt erst alle Zustände ("a"), danach nur Änderungen:
+     * "c" = {id: {"+": {s, a}, "-": {a: [Attributnamen]}}}, "r" = entfernte IDs.
+     */
+    private fun applyDiff(event: JSONObject) {
+        event.optJSONObject("a")?.let { added ->
+            for (id in added.keys()) {
+                val e = added.getJSONObject(id)
+                entities[id] = JSONObject().put("s", e.opt("s")).put("a", e.optJSONObject("a") ?: JSONObject())
+            }
+        }
+        event.optJSONObject("c")?.let { changed ->
+            for (id in changed.keys()) {
+                val cur = entities[id] ?: continue
+                val diff = changed.getJSONObject(id)
+                // neue Objekte bauen: der zuletzt veröffentlichte Zustand teilt sich die alten
+                val attrs = JSONObject(cur.getJSONObject("a").toString())
+                var s = cur.opt("s")
+                diff.optJSONObject("+")?.let { plus ->
+                    if (plus.has("s")) s = plus.get("s")
+                    plus.optJSONObject("a")?.let { a -> for (k in a.keys()) attrs.put(k, a.get(k)) }
+                }
+                diff.optJSONObject("-")?.optJSONArray("a")?.let { gone: JSONArray ->
+                    for (i in 0 until gone.length()) attrs.remove(gone.getString(i))
+                }
+                entities[id] = JSONObject().put("s", s).put("a", attrs)
+            }
+        }
+        event.optJSONArray("r")?.let { removed ->
+            for (i in 0 until removed.length()) entities.remove(removed.getString(i))
+        }
+    }
+
+    companion object {
+        private const val TAG = "HomeAssistant"
+    }
+}

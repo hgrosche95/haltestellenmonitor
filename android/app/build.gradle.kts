@@ -29,6 +29,9 @@ android {
             "MONITOR_URL",
             quoted(localProps.getProperty("MONITOR_URL") ?: "https://haltestellenmonitorapp.vercel.app/"),
         )
+        // Home Assistant im Heimnetz; leer = aus
+        buildConfigField("String", "HA_URL", quoted(localProps.getProperty("HA_URL") ?: ""))
+        buildConfigField("String", "HA_TOKEN", quoted(localProps.getProperty("HA_TOKEN") ?: ""))
     }
 
     buildTypes {
@@ -59,6 +62,7 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.12.4")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0") // WebSocket zu Home Assistant
 
     // Google Home APIs (lokal aus ~/.m2, siehe docs/android-app.md)
     implementation("com.google.android.gms:play-services-home:17.12.0")

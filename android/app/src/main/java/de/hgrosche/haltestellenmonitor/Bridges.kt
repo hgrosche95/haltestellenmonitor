@@ -29,6 +29,22 @@ class SmartHomeBridge(private val repo: SmartHomeRepository) {
     fun setVolume(id: String, percent: Int) = repo.setVolume(id, percent)
 }
 
+/**
+ * window.HaBridge – Home Assistant im Heimnetz.
+ * Zustandsänderungen kommen zusätzlich als Event `homeassistant` (detail = Zustand).
+ */
+class HomeAssistantBridge(private val ha: HomeAssistantClient) {
+    @JavascriptInterface
+    fun getState(): String = ha.state.value.toJson()
+
+    /** data = JSON-Text, z. B. {"entity_id":"media_player.wohnzimmer"} */
+    @JavascriptInterface
+    fun callService(domain: String, service: String, data: String) {
+        val json = runCatching { org.json.JSONObject(data) }.getOrNull() ?: return
+        ha.callService(domain, service, json)
+    }
+}
+
 /** window.Kiosk – Bildschirmsteuerung für den Nachtmodus. */
 class KioskBridge(private val activity: MainActivity) {
     @JavascriptInterface
