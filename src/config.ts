@@ -245,6 +245,27 @@ export const SMART_HOME = {
   keepOnWhenLeaving: [] as string[],
 };
 
+export interface HaSensor {
+  /** Entitäts-ID aus Home Assistant (Einstellungen → Entitäten) */
+  entity: string;
+  /** Anzeigename auf dem Monitor */
+  label: string;
+  /** Nachkommastellen (Standard: 0 ab 100, sonst 1) */
+  digits?: number;
+}
+
+/**
+ * Home Assistant (nur in der Android-App, Verbindung siehe docs/android-app.md).
+ * sensors: Werte für die Karte „Zuhause“ in dieser Reihenfolge; Einträge,
+ * die es in Home Assistant (noch) nicht gibt, werden ausgeblendet.
+ */
+export const HOME_ASSISTANT = {
+  sensors: [
+    { entity: "person.h_grosche", label: "Henrik" },
+    // folgen: Solar (Wechselrichter), CO₂/Feinstaub (ALPSTUGA), Raumtemperaturen (TIMMERFLOTTE)
+  ] as HaSensor[],
+};
+
 /**
  * Grundriss für die Zuhause-Seite (Entwurf „Wohnraum“). Koordinaten im
  * Grundriss-Raster (siehe wohnraum.tsx, Floorplanner-Vorlage).

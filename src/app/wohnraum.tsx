@@ -24,6 +24,7 @@ import {
 } from "./designs";
 import { useEmptyDishwasher } from "./dishwasher";
 import { LeaveButton, LightSheet, statusNote, useLongPress, useSmartHome, type SmartDevice, type SmartHome } from "./smarthome";
+import { HaSensorsCard, useHomeAssistant } from "./homeassistant";
 import { DishIcon, DropIcon, LampIcon, PendantIcon, RadiatorIcon, ScheduleIcon, StripIcon, WindowIcon } from "./icons";
 
 /* ---------------- Seitenwechsel ---------------- */
@@ -407,6 +408,7 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
   const onCount = lights.filter((d) => d.on).length;
   const heating = rooms.filter((r) => r.heatingPower > 0).map((r) => r.name);
   const paused = rooms.filter((r) => r.note);
+  const ha = useHomeAssistant();
 
   return (
     <main className="dW w-home" data-theme={vm.theme} style={style}>
@@ -430,6 +432,7 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
       </section>
 
       <aside className="w-side">
+        {ha && <HaSensorsCard ha={ha} />}
         {home && <MusicCard home={home} />}
         {vm.dishwasher && <DishwasherCard dw={vm.dishwasher} now={vm.now} onEmptied={vm.reloadDishwasher} />}
         {vm.climate && (

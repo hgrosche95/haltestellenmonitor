@@ -3,3 +3,8 @@
 
 # Adresse der Anzeige inkl. Zugangsschlüssel (Sonderzeichen URL-kodieren)
 MONITOR_URL=https://haltestellenmonitorapp.vercel.app/?key=DEIN-PASSWORT
+
+# Home Assistant im Heimnetz (leer lassen = aus).
+# Token: Home Assistant -> Profil -> Sicherheit -> Langlebige Zugangs-Token -> Erstellen
+HA_URL=http://192.168.178.127
+HA_TOKEN=

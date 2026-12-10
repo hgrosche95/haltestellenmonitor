@@ -101,11 +101,33 @@ Android-Client ein.
 **Raus aus der Anzeige:** vom Rand wischen (die Systemleisten kommen kurz
 zurück) und dann den Home-Knopf drücken.
 
+## Home Assistant (optional)
+
+Die App kann sich zusätzlich mit Home Assistant im Heimnetz verbinden. Die
+Werte erscheinen auf der Zuhause-Seite in der Karte „Zuhause“. Welche Werte
+das sind, steht in `src/config.ts` → `HOME_ASSISTANT.sensors`.
+
+1. In Home Assistant links unten auf dein **Profil** → Reiter **Sicherheit** →
+   **Langlebige Zugangs-Token** → **Token erstellen** (Name z. B. „Wandtablet“).
+   Das Token wird nur einmal angezeigt.
+2. In `android/local.properties` eintragen:
+   ```
+   HA_URL=http://192.168.178.127
+   HA_TOKEN=<das Token>
+   ```
+3. App neu bauen und starten (**Run**).
+
+Die App hält die Verbindung selbst, nicht die Webseite: Die Anzeige läuft über
+HTTPS, Home Assistant lokal nur über HTTP. Ändert sich die Adresse von Home
+Assistant, auch `android/app/src/main/res/xml/network_security_config.xml`
+anpassen. Fehlersuche: Logcat-Filter `HomeAssistant`.
+
 ## Ohne Tablet ausprobieren
 
 Die Karte lässt sich im Browser mit Beispielgeräten ansehen:
 `https://haltestellenmonitorapp.vercel.app/?smarthome=mock`
 (lokal `MOCK_DATA=1 npm run dev`, dann `/?smarthome=mock`).
+Home Assistant mit Beispielwerten: zusätzlich `&ha=mock`.
 
 ## Schnittstelle Seite ↔ App
 
@@ -117,6 +139,9 @@ Die Karte lässt sich im Browser mit Beispielgeräten ansehen:
 | `HomeBridge.setLevel(id, 1–100)` | Helligkeit in Prozent |
 | `Kiosk.setDimmed(bool)` | Nachtmodus abdunkeln |
 | `Kiosk.reload()` | Seite neu laden |
+| `HaBridge.getState()` | JSON `{status, entities: {id: {s, a}}, error}` |
+| `HaBridge.callService(domain, service, json)` | Dienst in Home Assistant aufrufen |
 
 Zustandsänderungen schickt die App als Browser-Event `smarthome`
-(`event.detail` = Zustand).
+(`event.detail` = Zustand), Home Assistant als Event `homeassistant`
+(höchstens einmal pro Sekunde).

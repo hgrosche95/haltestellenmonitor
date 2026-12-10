@@ -22,6 +22,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 
 /**
@@ -37,7 +39,9 @@ class MainActivity : ComponentActivity() {
     private var pageReady = false
 
     private val smartHome get() = (application as MonitorApp).smartHome
+    private val homeAssistant get() = (application as MonitorApp).homeAssistant
 
+    @OptIn(FlowPreview::class)
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,6 +58,7 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(0xFF0F1115.toInt())
             addJavascriptInterface(SmartHomeBridge(smartHome), "HomeBridge")
             addJavascriptInterface(KioskBridge(this@MainActivity), "Kiosk")
+            addJavascriptInterface(HomeAssistantBridge(homeAssistant), "HaBridge")
             webViewClient = MonitorClient()
         }
         setContentView(web)
@@ -74,7 +79,14 @@ class MainActivity : ComponentActivity() {
                 smartHome.state.collect { pushState() }
             }
         }
+        // Home Assistant: höchstens jede Sekunde, Sensoren melden sich oft
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                homeAssistant.state.sample(1_000).collect { pushHaState() }
+            }
+        }
         smartHome.start()
+        homeAssistant.start()
         askForAutostartOnce()
     }
 
@@ -114,6 +126,16 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /** Zustand von Home Assistant als Event `homeassistant` in die Seite geben. */
+    fun pushHaState() {
+        if (!pageReady) return
+        val json = homeAssistant.state.value.toJson()
+        web.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('homeassistant',{detail:$json}))",
+            null,
+        )
+    }
+
     /** Nachtmodus: Hintergrundbeleuchtung auf Minimum bzw. zurück auf System. */
     fun setDimmed(dimmed: Boolean) {
         runOnUiThread {
@@ -148,6 +170,7 @@ class MainActivity : ComponentActivity() {
         override fun onPageFinished(view: WebView, url: String) {
             pageReady = true
             pushState()
+            pushHaState()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
