@@ -53,8 +53,8 @@ export function MobileView({ vm, home }: { vm: ViewModel; home: SmartHome | null
       )}
       <nav className="m-nav" aria-label="Seiten">
         <TabButton on={tab === "start"} onClick={() => go("start")} label="Übersicht" icon="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z" />
-        <TabButton on={tab === "travel"} onClick={() => go("travel")} label="Unterwegs" icon="M5 3h14v14H5zM5 11h14M8 21l2-4M16 21l-2-4" />
-        <TabButton on={tab === "home"} onClick={() => go("home")} label="Zuhause" icon="M3 11l9-7 9 7v10h-6v-6H9v6H3z" />
+        <TabButton on={tab === "travel"} onClick={() => go("travel")} label="Monitor" icon="M5 3h14v14H5zM5 11h14M8 21l2-4M16 21l-2-4" />
+        <TabButton on={tab === "home"} onClick={() => go("home")} label="Dashboard" icon="M3 11l9-7 9 7v10h-6v-6H9v6H3z" />
         <TabButton on={tab === "recipes"} onClick={() => go("recipes")} label="Rezepte" icon="M6 3h11a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1zM5 17a2 2 0 0 1 2-2h12M9 7h6M9 11h4" />
       </nav>
     </div>
@@ -198,7 +198,7 @@ function TravelTab({ vm }: { vm: ViewModel }) {
   return (
     <>
       <header className="m-head">
-        <h1 className="m-title">Unterwegs</h1>
+        <h1 className="m-title">Monitor</h1>
         <span className="m-muted">Stand {fmtTime(vm.now)}</span>
       </header>
 
@@ -296,7 +296,7 @@ function HomeTab({ vm, home }: { vm: ViewModel; home: SmartHome | null }) {
     <>
       <header className="m-head">
         <div>
-          <h1 className="m-title">Zuhause</h1>
+          <h1 className="m-title">Dashboard</h1>
           <span className="m-muted">
             {home ? (onCount ? `${onCount} ${onCount > 1 ? "Lampen" : "Lampe"} an` : "Licht aus") : "Nur in der Tablet-App"}
             {playing ? " · Musik läuft" : ""}
