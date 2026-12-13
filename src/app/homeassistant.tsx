@@ -47,6 +47,9 @@ function installMock() {
     entities: {
       "light.wohnzimmer_lampe": { s: "on", a: { friendly_name: "Wohnzimmer Lampe", brightness: 153, supported_color_modes: ["color_temp", "hs"] } },
       "light.schlafzimmer": { s: "off", a: { friendly_name: "Schlafzimmer", supported_color_modes: ["color_temp", "hs"] } },
+      "light.spiegel": { s: "off", a: { friendly_name: "Spiegel", supported_color_modes: ["onoff"] } },
+      "light.balkon_1": { s: "on", a: { friendly_name: "Balkon 1", brightness: 255, supported_color_modes: ["brightness"] } },
+      "light.balkon_2": { s: "off", a: { friendly_name: "Balkon 2", supported_color_modes: ["brightness"] } },
       "media_player.wohnzimmer_wohnzimmer": { s: "playing", a: { friendly_name: "Wohnzimmer", volume_level: 0.25 } },
       "media_player.esszimmer_esszimmer": { s: "paused", a: { friendly_name: "Esszimmer", volume_level: 0.15 } },
     },

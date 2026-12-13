@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { isSleepTime, type SLEEP } from "@/config";
 import { DesignView, type DesignId } from "./designs";
 import { useDeployReload } from "./useDeployReload";
+import { useIsPhone } from "./mobile";
 import type {
   DishwasherResponse,
   CalendarEvent,
@@ -76,7 +77,9 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
   // ---- Nachtmodus ----
   const [wokenUntil, setWokenUntil] = useState(0);
   const sleepTime = isSleepTime(new Date(now), sleep);
-  const asleep = sleepTime && now >= wokenUntil;
+  // am Handy kein schwarzer Nachtbildschirm, nur das dunkle Farbschema
+  const phone = useIsPhone();
+  const asleep = sleepTime && !phone && now >= wokenUntil;
   const taps = useRef<number[]>([]);
   const onSleepTap = () => {
     const t = Date.now();
@@ -155,7 +158,7 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
           }}
         />
         {asleep && <div className="sleep-overlay" onClick={onSleepTap} aria-label="Antippen zum Aktivieren" />}
-        {!asleep && sleepTime && (
+        {!asleep && sleepTime && !phone && (
           <div className="wake-badge">Nachtmodus · aus in {Math.max(1, Math.ceil((wokenUntil - now) / 1000))} s</div>
         )}
       </>
@@ -207,7 +210,7 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
       </aside>
 
       {asleep && <div className="sleep-overlay" onClick={onSleepTap} aria-label="Antippen zum Aktivieren" />}
-      {!asleep && sleepTime && (
+      {!asleep && sleepTime && !phone && (
         <div className="wake-badge">Nachtmodus · aus in {Math.max(1, Math.ceil((wokenUntil - now) / 1000))} s</div>
       )}
 

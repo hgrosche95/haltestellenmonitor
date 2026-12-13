@@ -7,6 +7,7 @@ import "@fontsource-variable/bricolage-grotesque/standard.css";
 import "./globals.css";
 import "./designs.css";
 import "./wohnraum.css";
+import "./mobile.css";
 
 export const metadata: Metadata = {
   title: "Haltestellenmonitor",
