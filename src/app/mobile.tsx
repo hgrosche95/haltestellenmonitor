@@ -21,7 +21,7 @@ type Tab = "start" | "travel" | "home" | "recipes";
 export function useIsPhone() {
   const [phone, setPhone] = useState(false);
   useEffect(() => {
-    const mq = matchMedia("(max-width: 700px)");
+    const mq = matchMedia("(max-width: 700px), (max-height: 500px)");
     const on = () => setPhone(mq.matches);
     on();
     mq.addEventListener("change", on);
