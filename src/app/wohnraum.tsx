@@ -2,7 +2,7 @@
 
 /**
  * Entwurf „Wohnraum“ (Standard): zwei Seiten zum Wischen.
- * „Unterwegs“ = Abfahrten, Wetter, Termine; „Zuhause“ = Grundriss der Wohnung
+ * „Monitor“ = Abfahrten, Wetter, Termine; „Dashboard“ = Grundriss der Wohnung
  * mit Heizzonen, Heizkörpern und Lampen, dazu Musik und Heizung.
  */
 
@@ -59,10 +59,10 @@ export function WohnraumView({ vm }: { vm: ViewModel }) {
   const nav = hasHome ? (
     <nav className="w-nav">
       <button type="button" className={page === 0 ? "on" : ""} onClick={() => setPage(0)}>
-        Unterwegs
+        Monitor
       </button>
       <button type="button" className={page === 1 ? "on" : ""} onClick={() => setPage(1)}>
-        Zuhause
+        Dashboard
       </button>
     </nav>
   ) : null;

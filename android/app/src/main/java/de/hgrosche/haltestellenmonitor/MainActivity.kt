@@ -2,6 +2,7 @@ package de.hgrosche.haltestellenmonitor
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -48,7 +49,14 @@ class MainActivity : ComponentActivity() {
         // muss vor STARTED registriert sein (Google-Berechtigungsdialog)
         smartHome.registerActivity(this)
 
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Handy (kleinste Seite unter 600 dp): Hochformat, Bildschirm darf ausgehen.
+        // Tablet an der Wand: Querformat und Bildschirm bleibt an (wie bisher).
+        val phone = resources.configuration.smallestScreenWidthDp < 600
+        if (phone) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         web = WebView(this).apply {
