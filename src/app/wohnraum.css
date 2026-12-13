@@ -726,7 +726,7 @@
     container-type: size;
   }
   .w-plan {
-    width: min(100cqw, calc((100cqh - var(--u) * 2.4) * 1145 / 665));
+    width: min(100cqw, calc((100cqh - var(--u) * 2.4) * 1145 / 780));
   }
 }
 .w-plan svg {
@@ -991,14 +991,6 @@
   padding: calc(var(--u) * 0.1) calc(var(--u) * 0.8);
   white-space: nowrap;
 }
-.w-unplaced {
-  position: absolute;
-  left: 2%;
-  top: 4%;
-  display: flex;
-  gap: calc(var(--u) * 1.4);
-}
-
 /* Musik */
 .w-music {
   display: flex;
@@ -1661,4 +1653,50 @@
   top: calc(var(--u) * 0.55);
   bottom: auto;
   right: calc(var(--u) * 2.6);
+}
+
+/* Balkon über der Wohnung: nur angedeutete Brüstung */
+.w-balcony {
+  fill: none;
+  stroke: var(--wall);
+  stroke-width: 4;
+  stroke-dasharray: 10 8;
+  opacity: 0.55;
+}
+/* Solar-Feld links über dem Flur */
+.w-solar {
+  position: absolute;
+  width: 22%;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--u) * 0.3);
+  padding: calc(var(--u) * 1.2) calc(var(--u) * 1.4);
+  border-radius: calc(var(--u) * 1.6);
+  background: var(--chip);
+  box-shadow: var(--chip-shadow);
+  font-size: calc(var(--u) * 1.3);
+}
+.w-solar-head {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--u) * 0.6);
+  font-weight: 700;
+  color: var(--muted);
+}
+.w-solar-head svg {
+  width: calc(var(--u) * 1.8);
+  height: calc(var(--u) * 1.8);
+}
+.w-solar b {
+  font-size: calc(var(--u) * 2.8);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.w-solar em {
+  font-style: normal;
+  color: var(--muted);
+}
+.w-solar.on .w-solar-head svg {
+  color: var(--hero);
 }

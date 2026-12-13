@@ -297,6 +297,11 @@ export const FLOOR_PLAN = {
     // match: Teile des Gerätenamens aus Google Home (klein geschrieben)
     { match: ["decke", "wohnzimmer lampe", "wohnzimmerlampe"], room: "Wohnzimmer", x: 1214, y: 300, icon: "pendant" as const },
     { match: ["led", "leiste", "strip"], room: "Wohnzimmer", x: 1365, y: 260, icon: "strip" as const },
+    { match: ["schlafzimmer"], room: "Schlafzimmer", x: 575, y: 690, icon: "pendant" as const },
+    { match: ["spiegel"], room: "Bad", x: 1000, y: 720, icon: "pendant" as const },
+    // Balkon: Streifen über der Wohnung (vor den Balkontüren von Büro und Wohnzimmer)
+    { match: ["balkon 1", "balkon1"], room: "Balkon", x: 925, y: 128, icon: "pendant" as const },
+    { match: ["balkon 2", "balkon2"], room: "Balkon", x: 1259, y: 128, icon: "pendant" as const },
   ],
   radiators: [
     { room: "Büro", x: 812, y: 194, w: 110, h: 16 },
@@ -304,6 +309,17 @@ export const FLOOR_PLAN = {
     { room: "Küche", x: 1470, y: 808, w: 110, h: 16 },
     { room: "Schlafzimmer", x: 640, y: 808, w: 120, h: 16 },
   ],
+};
+
+/**
+ * Solaranlage im Grundriss (Feld links über dem Flur): Sensoren aus Home Assistant,
+ * z. B. von der Solarman-Integration. Leer = „noch nicht verbunden“.
+ */
+export const SOLAR = {
+  /** aktuelle Leistung in W */
+  powerEntity: "",
+  /** Ertrag heute in kWh */
+  todayEntity: "",
 };
 
 /** EFA-Endpunkt des VRR (inoffiziell, öffentlich genutzt) */

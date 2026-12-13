@@ -7,7 +7,8 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { FLOOR_PLAN, HERO } from "@/config";
+import { FLOOR_PLAN, HERO, SOLAR } from "@/config";
+import { useHomeAssistant } from "./homeassistant";
 import type { ClimateRoom, DishwasherResponse, StopBoard, WeatherResponse } from "@/lib/types";
 import {
   ClimateAllButtons,
@@ -24,12 +25,14 @@ import {
 } from "./designs";
 import { useEmptyDishwasher } from "./dishwasher";
 import { LeaveButton, LightSheet, statusNote, useLongPress, useSmartHome, type SmartDevice, type SmartHome } from "./smarthome";
+import { MobileView, useIsPhone } from "./mobile";
 import { DishIcon, DropIcon, LampIcon, PendantIcon, RadiatorIcon, ScheduleIcon, StripIcon, WindowIcon } from "./icons";
 
 /* ---------------- Seitenwechsel ---------------- */
 
 export function WohnraumView({ vm }: { vm: ViewModel }) {
   const home = useSmartHome();
+  const phone = useIsPhone();
   const hasHome = Boolean(home || vm.climate);
   const [page, setPage] = useState(0);
   const [touched, setTouched] = useState(0);
@@ -45,6 +48,9 @@ export function WohnraumView({ vm }: { vm: ViewModel }) {
   useEffect(() => {
     if (!hasHome) setPage(0);
   }, [hasHome]);
+
+  // Handy hochkant: eigene Ansicht mit Tabs statt Wischen
+  if (phone) return <MobileView vm={vm} home={home} />;
 
   const slide = (p: number): React.CSSProperties => ({
     transform: `translateX(${(p - page) * 100}%)`,
@@ -646,15 +652,17 @@ function DishwasherCard({ dw, now, onEmptied }: { dw: DishwasherResponse; now: n
 
 // Raster der Floorplanner-Vorlage (Pixel des Screenshots)
 const VX = 490;
-const VY = 175;
+const VY = 60;
 const VW = 1145;
-const VH = 665;
+const VH = 780;
 /** Bodenflächen der Heizzonen (tado-Raumname) für den Zustands-Schimmer */
 const ROOM_SHAPES: Record<string, string> = {
   Büro: "M800 193H1096V436H800Z",
   Wohnzimmer: "M1104 193H1447V425H1545L1560 520H1104Z",
   Küche: "M1099 524H1561L1617 826H1099Z",
   Schlafzimmer: "M504 626H901V826H504Z",
+  Bad: "M909 584H1091V826H909Z",
+  Balkon: "M799 72H1448V184H799Z",
 };
 /** Fenster (door = Balkontür) je tado-Raum, damit „Fenster offen“ das richtige Fenster färbt */
 const WINDOWS = [
@@ -774,6 +782,7 @@ function FloorPlan({
             </g>
           );
         })}
+        <path className="w-balcony" d="M795 186V68H1452V186" />
         <path className="w-door" d="M500 548V610" />
         <path className="w-entry" d="M514 579h22m-8-8 8 8-8 8" />
       </svg>
@@ -802,17 +811,22 @@ function FloorPlan({
       <span className="w-place" style={at(926, 598)}>
         Bad
       </span>
+      <span className="w-place" style={at(1100, 80)}>
+        Balkon
+      </span>
+      <SolarTile style={at(512, 200)} />
 
       {placed.map(({ d, x, y, icon }) => (
         <Lamp key={d.id} d={d} icon={icon} style={at(x, y)} onToggle={() => onToggle(d)} onLong={() => onLong(d)} />
       ))}
-      {unplaced.length > 0 && (
-        <div className="w-unplaced">
-          {unplaced.map((d) => (
-            <Lamp key={d.id} d={d} icon="pendant" onToggle={() => onToggle(d)} onLong={() => onLong(d)} />
-          ))}
-        </div>
-      )}
+      {/* Lampen ohne feste Stelle: in ihren Raum, unter den Raumnamen */}
+      {unplaced.map((d) => {
+        const zone = FLOOR_PLAN.zones.find((z) => z.room === zoneOfLamp(d)) ?? FLOOR_PLAN.zones[1];
+        const i = unplaced.filter((u) => zoneOfLamp(u) === zone.room).indexOf(d);
+        return (
+          <Lamp key={d.id} d={d} icon="pendant" style={at(zone.x - 40 + i * 100, zone.y + 140)} onToggle={() => onToggle(d)} onLong={() => onLong(d)} />
+        );
+      })}
     </div>
       {seen.size > 0 && (
         <div className="w-legend" aria-hidden>
@@ -822,6 +836,42 @@ function FloorPlan({
         </div>
       )}
     </div>
+  );
+}
+
+/** Solar im Grundriss: Leistung jetzt und Ertrag heute aus Home Assistant */
+function SolarTile({ style }: { style: React.CSSProperties }) {
+  const ha = useHomeAssistant();
+  const num = (id: string) => {
+    const v = id ? Number(ha?.state.entities[id]?.s) : NaN;
+    return Number.isFinite(v) ? v : null;
+  };
+  const power = num(SOLAR.powerEntity);
+  const today = num(SOLAR.todayEntity);
+  const live = power !== null || today !== null;
+  return (
+    <div className={`w-solar${power ? " on" : ""}`} style={style}>
+      <span className="w-solar-head">
+        <SunIcon /> Solar
+      </span>
+      {live ? (
+        <>
+          <b>{power !== null ? `${Math.round(power)} W` : "–"}</b>
+          {today !== null && <em>heute {today.toLocaleString("de-DE", { maximumFractionDigits: 1 })} kWh</em>}
+        </>
+      ) : (
+        <em>noch nicht verbunden</em>
+      )}
+    </div>
+  );
+}
+
+function SunIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+    </svg>
   );
 }
 
