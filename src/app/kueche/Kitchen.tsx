@@ -15,6 +15,7 @@ import { findDurations } from "@/lib/durations";
 import { LeaveButton, LightSheet, XIcon, useLongPress, usePendingAction, useSmartHome, type SmartDevice, type SmartHome } from "../smarthome";
 import { useEmptyDishwasher } from "../dishwasher";
 import { useDeployReload } from "../useDeployReload";
+import { daylightVars } from "../daylight";
 import { RoomSheet } from "../designs";
 import { LampIcon, NextIcon, PrevIcon } from "../icons";
 
@@ -194,7 +195,7 @@ function CookPlace({ timers, now, update }: { timers: Timer[]; now: number; upda
     });
 
   return (
-    <section className={`k-place${running ? "" : " paused"}`}>
+    <section className={`k-place${running ? "" : " paused"}${running && left <= 30 ? " last" : running && left <= 120 ? " near" : ""}`}>
       {top}
       <div className="k-dial">
         <svg viewBox="0 0 440 440" aria-hidden>
@@ -827,7 +828,7 @@ export function Kitchen() {
   const night = date.getHours() >= 20 || date.getHours() < 7;
 
   return (
-    <div className={`k-root${night ? " dark" : ""}`} data-page={page} onPointerDown={() => setTouched(Date.now())}>
+    <div className={`k-root${night ? " dark" : ""}`} style={night ? undefined : daylightVars(now)} data-page={page} onPointerDown={() => setTouched(Date.now())}>
       <div className="k-cook">
         <CookPlace timers={timers} now={now} update={update} />
 

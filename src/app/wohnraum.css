@@ -236,6 +236,45 @@
 .w-hero:not(.go) .w-hero-big > span:first-child {
   font-size: calc(var(--u) * 7);
 }
+.w-hero-bar {
+  display: block;
+  height: calc(var(--u) * 0.7);
+  margin-top: calc(var(--u) * 0.9);
+  border-radius: 999px;
+  background: rgba(43, 26, 2, 0.14);
+  overflow: hidden;
+}
+.w-hero-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--hero-ink);
+  transition: width 1s ease, background-color 0.4s;
+}
+/* letzte 2 Minuten: Zahl und Balken rot, Kachel pulsiert sanft */
+.w-hero.soon .w-hero-bar > span {
+  background: #a3321f;
+}
+.w-hero.soon .w-hero-big > span:first-child {
+  color: #a3321f;
+}
+.w-hero.soon {
+  animation: w-hero-pulse 1.6s ease-in-out infinite;
+}
+@keyframes w-hero-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(163, 50, 31, 0.45), 0 14px 40px -12px var(--hero-glow);
+  }
+  50% {
+    box-shadow: 0 0 0 calc(var(--u) * 1.1) rgba(163, 50, 31, 0), 0 14px 40px -12px var(--hero-glow);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .w-hero.soon {
+    animation: none;
+  }
+}
 .w-hero-walk {
   font-size: calc(var(--u) * 1.4);
   font-weight: 600;
