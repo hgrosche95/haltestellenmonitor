@@ -26,6 +26,7 @@ import {
 import { useEmptyDishwasher } from "./dishwasher";
 import { LightSheet, leaveTargets, statusNote, useLongPress, useSmartHome, type SmartDevice, type SmartHome } from "./smarthome";
 import { MobileView, useIsPhone } from "./mobile";
+import { daylightVars } from "./daylight";
 import { DishIcon, DropIcon, LampIcon, PendantIcon, RadiatorIcon, ScheduleIcon, StripIcon, WindowIcon } from "./icons";
 
 /* ---------------- Seitenwechsel ---------------- */
@@ -157,7 +158,7 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
   const hero = heroOf(vm);
 
   return (
-    <main className={`dW${wide ? " wide" : ""}`} data-theme={vm.theme} style={style}>
+    <main className={`dW${wide ? " wide" : ""}`} data-theme={vm.theme} style={{ ...(vm.theme === "dark" ? null : daylightVars(vm.now)), ...style }}>
       <section className="w-main">
         {!wide && hero && (
           <div className={`w-hero ${hero.d.state}`}>
@@ -173,6 +174,12 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
               <span>{hero.d.state === "go" ? "Jetzt los" : <>Los in {hero.d.leaveMins} min</>}</span>
               <span className="w-hero-walk">{hero.st.walkMinutes ?? 0} min zu Fuß</span>
             </div>
+            {/* Balken wird kürzer: voll = 10 min bis „los“, ab 2 min rot */}
+            {hero.d.state !== "go" && (
+              <span className="w-hero-bar" aria-hidden>
+                <span style={{ width: `${Math.min(100, Math.max(4, hero.d.leaveMins * 10))}%` }} />
+              </span>
+            )}
           </div>
         )}
 
@@ -431,7 +438,7 @@ function HomePage({
   const paused = rooms.filter((r) => r.note);
 
   return (
-    <main className="dW w-home" data-theme={vm.theme} style={style}>
+    <main className="dW w-home" data-theme={vm.theme} style={{ ...(vm.theme === "dark" ? null : daylightVars(vm.now)), ...style }}>
       <section className="w-card w-plan-card">
         <div className="w-plan-head">
           <span>

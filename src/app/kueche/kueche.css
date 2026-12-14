@@ -243,6 +243,26 @@
   stroke-linecap: round;
   transition: stroke-dasharray 0.5s linear;
 }
+/* zum Ende hin wärmer: letzte 2 min orange, letzte 30 s rot-orange mit Glühen */
+.k-dial-fill,
+.k-dial-time {
+  transition: stroke-dasharray 0.5s linear, stroke 1.2s ease, color 1.2s ease, filter 1.2s ease;
+}
+.k-place.near .k-dial-fill {
+  stroke: #e8923a;
+}
+.k-place.last .k-dial-fill {
+  stroke: #d4583a;
+}
+.k-place.last .k-dial svg {
+  filter: drop-shadow(0 0 calc(2.2 * var(--u)) rgba(212, 88, 58, 0.55));
+}
+.k-place.last .k-dial-time {
+  color: #d4583a;
+}
+.k-root.dark .k-place.last .k-dial-time {
+  color: #ec7a5c;
+}
 .k-place.paused .k-dial-fill {
   stroke: var(--muted);
   opacity: 0.5;
