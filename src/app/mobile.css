@@ -557,3 +557,263 @@
 .m-recipes .h-toast {
   bottom: calc(170px + env(safe-area-inset-bottom));
 }
+
+/* ---------- Feinschliff: Zustände ---------- */
+
+/* Home Assistant nicht erreichbar */
+.m-offline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(18, 22, 29, 0.88);
+  color: #f3ece4;
+}
+.m[data-theme="dark"] .m-offline {
+  background: rgba(250, 243, 236, 0.12);
+}
+.m-offline svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: #e9b8a6;
+}
+.m-offline span {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.m-offline b {
+  font-size: 14px;
+  font-weight: 800;
+}
+.m-offline small {
+  font-size: 12px;
+  font-weight: 600;
+  color: #c9beb2;
+}
+.m-offline button {
+  min-height: 36px;
+  padding: 0 12px !important;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.14) !important;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* veraltete Abfahrten: blass, mit Zeitstempel */
+.m-stale .m-dep {
+  opacity: 0.55;
+}
+.m-stale-chip {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--line);
+  padding: 3px 9px;
+  border-radius: 10px;
+}
+.m-stale-chip::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+/* Platzhalter beim Laden */
+.m-sk-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+.m-sk {
+  display: block;
+  height: 14px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, var(--line) 0, var(--tile) 50%, var(--line) 100%) 0 0 / 300px 100%;
+  animation: m-shimmer 1.4s linear infinite;
+}
+@keyframes m-shimmer {
+  from {
+    background-position: -150px 0;
+  }
+  to {
+    background-position: 150px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-sk {
+    animation: none;
+  }
+}
+
+/* Tippen: Kachel federt, Fehler bleiben sichtbar */
+.m-lamp {
+  transition: transform 0.15s ease, box-shadow 0.2s, background-color 0.2s;
+}
+.m-lamp:active,
+.m-lamp.busy {
+  transform: scale(0.96);
+}
+.m-lamp.busy {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hero) 45%, transparent);
+}
+.m-lamp.failed {
+  box-shadow: inset 0 0 0 2px var(--late);
+}
+.m-lamp.failed small {
+  color: var(--late);
+  opacity: 1;
+}
+.m-round:active {
+  transform: scale(0.92);
+}
+
+/* ---------- Dashboard: Räume als Zeilen ---------- */
+.m-room {
+  padding: 0;
+  gap: 0;
+}
+.m-room-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px !important;
+  text-align: left;
+}
+.m-room-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.m-room-name b {
+  font-size: 16px;
+  font-weight: 800;
+}
+.m-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.m-chips small {
+  font-size: 12px;
+  font-weight: 700;
+}
+.m-chip-s {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 9px;
+}
+.m-chip-s.light {
+  background: color-mix(in srgb, var(--hero) 40%, transparent);
+}
+.m-chip-s.heat {
+  background: color-mix(in srgb, var(--late) 16%, transparent);
+  color: var(--late);
+}
+.m-chip-s.cool {
+  background: color-mix(in srgb, var(--rain) 16%, transparent);
+  color: var(--rain);
+}
+.m-room-temp {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.m-room-arrow {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+.m-room.open .m-room-arrow {
+  transform: rotate(180deg);
+}
+.m-room-body {
+  border-top: 1px solid var(--line);
+  padding: 6px 14px 10px;
+  display: flex;
+  flex-direction: column;
+}
+.m-room-body .m-heat:first-child {
+  border-top: 0;
+}
+.m-lamprow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+.m-lamprow + .m-lamprow {
+  border-top: 1px solid var(--line);
+}
+.m-lamprow-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.m-lamprow-name b {
+  font-size: 15px;
+  font-weight: 700;
+}
+.m-lamprow-name small {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.m-lamprow.failed small {
+  color: var(--late);
+}
+.m-lamprow input {
+  width: 110px;
+  accent-color: var(--hero);
+}
+.m-switch {
+  flex: none;
+  width: 48px;
+  height: 30px;
+  border-radius: 15px;
+  background: var(--line) !important;
+  position: relative;
+  transition: background-color 0.2s;
+}
+.m-switch i {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--tile);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s;
+}
+.m-switch.on {
+  background: var(--text) !important;
+}
+.m-switch.on i {
+  transform: translateX(18px);
+  background: var(--hero);
+}
+.m-switch.busy {
+  opacity: 0.6;
+}
+.m-switch:disabled {
+  opacity: 0.35;
+}

@@ -7,11 +7,13 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { HERO } from "@/config";
+import { FLOOR_PLAN, HERO } from "@/config";
 import type { ClimateRoom, StopBoard } from "@/lib/types";
 import { dateLong, fmtTime, groupEvents, prepare, rainSummary, weatherWord, weekday, type Dep, type ViewModel } from "./designs";
 import { LeaveButton, type SmartDevice, type SmartHome } from "./smarthome";
 import { LampIcon } from "./icons";
+import { useHaStatus } from "./homeassistant";
+import { zoneOfLamp } from "./wohnraum";
 import { Handy } from "./handy/Handy";
 import "./handy/handy.css";
 
@@ -37,10 +39,12 @@ export function MobileView({ vm, home }: { vm: ViewModel; home: SmartHome | null
     setTab(t);
     scroller.current?.scrollTo({ top: 0 });
   };
+  const haStatus = useHaStatus();
 
   return (
     <div className="m" data-theme={vm.theme} ref={scroller}>
       <div className="m-page">
+        {haStatus === "error" && tab !== "recipes" && <OfflineBanner viaGoogle={Boolean(home?.state.devices.length)} />}
         {tab === "start" && <StartTab vm={vm} home={home} go={go} />}
         {tab === "travel" && <TravelTab vm={vm} />}
         {tab === "home" && <HomeTab vm={vm} home={home} />}
@@ -69,6 +73,59 @@ function TabButton({ on, onClick, label, icon }: { on: boolean; onClick: () => v
       </svg>
       {label}
     </button>
+  );
+}
+
+/** Vibriert kurz beim Tippen (Android; im Browser ohne Wirkung, wenn nicht unterstützt) */
+const buzz = () => {
+  try {
+    navigator.vibrate?.(10);
+  } catch {
+    /* egal */
+  }
+};
+
+function OfflineBanner({ viaGoogle }: { viaGoogle: boolean }) {
+  return (
+    <div className="m-offline" role="status">
+      <svg viewBox="0 0 24 24" aria-hidden>
+        <path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M12 19h.01M3 3l18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+      <span>
+        <b>Zuhause nicht erreichbar</b>
+        <small>{viaGoogle ? "Lampen laufen gerade über Google Home" : "Lampen und Musik gerade nicht schaltbar"}</small>
+      </span>
+      <button type="button" onClick={() => location.reload()}>
+        Erneut
+      </button>
+    </div>
+  );
+}
+
+/** Abfahrten älter als 2 Minuten gelten als veraltet */
+const isStale = (vm: ViewModel) => Boolean(vm.stopsAt) && vm.now - (vm.stopsAt ?? 0) > 120_000;
+
+function StaleChip({ vm }: { vm: ViewModel }) {
+  const mins = Math.round((vm.now - (vm.stopsAt ?? 0)) / 60_000);
+  return (
+    <span className="m-stale-chip">
+      Stand {fmtTime(vm.stopsAt ?? 0)} · vor {mins} min
+    </span>
+  );
+}
+
+function Skeleton({ rows, label }: { rows: number; label: string }) {
+  return (
+    <section className="m-card" aria-busy="true" aria-label={label}>
+      <span className="m-cap">{label}</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <div className="m-sk-row" key={i}>
+          <i className="m-sk" style={{ width: 34 }} />
+          <i className="m-sk" style={{ width: 110 + (i % 2) * 30 }} />
+          <i className="m-sk" style={{ width: 54, marginLeft: "auto" }} />
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -126,17 +183,18 @@ function StartTab({ vm, home, go }: { vm: ViewModel; home: SmartHome | null; go:
       )}
 
       {next.length > 0 && (
-        <section className="m-card m-list">
+        <section className={`m-card m-list${isStale(vm) ? " m-stale" : ""}`}>
+          {isStale(vm) && <StaleChip vm={vm} />}
           {next.map(({ st, d }) => (
             <button type="button" className="m-dep" key={`${st.label}|${d.key}`} onClick={() => go("travel")}>
               <span className="m-badge">{d.line}</span>
               <b className={d.cancelled ? "m-strike" : undefined}>{d.destination}</b>
-              <Leave d={d} />
+              <Leave d={d} approx={isStale(vm)} />
             </button>
           ))}
         </section>
       )}
-      {!vm.stops && <p className="m-muted">Lade Abfahrten …</p>}
+      {!vm.stops && <Skeleton rows={3} label="Abfahrten · lädt" />}
 
       {rain && <p className="m-pill">{rain.text}</p>}
 
@@ -159,6 +217,7 @@ function StartTab({ vm, home, go }: { vm: ViewModel; home: SmartHome | null; go:
         </section>
       )}
 
+      {vm.climateLoading && <Skeleton rows={2} label="Heizung · lädt" />}
       {vm.climate && vm.climate.rooms.length > 0 && (
         <section className="m-card">
           <div className="m-card-head">
@@ -174,12 +233,13 @@ function StartTab({ vm, home, go }: { vm: ViewModel; home: SmartHome | null; go:
   );
 }
 
-function Leave({ d }: { d: Dep }) {
+function Leave({ d, approx }: { d: Dep; approx?: boolean }) {
   if (d.state === "cancelled") return <span className="m-leave late">fällt aus</span>;
   if (d.state === "go") return <span className="m-leave late">Jetzt los</span>;
   if (d.leaveMins >= 60) return <span className="m-leave">{fmtTime(Date.now() + d.leaveMins * 60_000)}</span>;
   return (
     <span className={`m-leave${d.state === "soon" ? " late" : ""}`}>
+      {approx ? "~" : ""}
       {d.leaveMins}
       <small> min</small>
     </span>
@@ -199,7 +259,7 @@ function TravelTab({ vm }: { vm: ViewModel }) {
     <>
       <header className="m-head">
         <h1 className="m-title">Monitor</h1>
-        <span className="m-muted">Stand {fmtTime(vm.now)}</span>
+        {vm.stopsAt ? <span className="m-muted">Stand {fmtTime(vm.stopsAt)}</span> : null}
       </header>
 
       {hero && (
@@ -229,8 +289,11 @@ function TravelTab({ vm }: { vm: ViewModel }) {
       {vm.stops?.map((st) => {
         const deps = prepare(st, vm.now).filter((d) => !(hero && hero.st === st && hero.d.key === d.key));
         return (
-          <section className="m-card m-list" key={`${st.label}|${st.subtitle}`}>
-            <h2 className="m-cap">{st.label}</h2>
+          <section className={`m-card m-list${isStale(vm) ? " m-stale" : ""}`} key={`${st.label}|${st.subtitle}`}>
+            <div className="m-card-head">
+              <h2 className="m-cap">{st.label}</h2>
+              {isStale(vm) && <StaleChip vm={vm} />}
+            </div>
             {deps.length === 0 && <p className="m-muted">{st.error ? "Keine Daten" : "Keine erreichbare Verbindung"}</p>}
             {deps.slice(0, 4).map((d) => (
               <div className="m-dep" key={d.key}>
@@ -242,13 +305,13 @@ function TravelTab({ vm }: { vm: ViewModel }) {
                     {d.delay ? <b className="m-late"> +{d.delay}</b> : !d.realtime && !d.cancelled ? " (Plan)" : null}
                   </span>
                 </span>
-                <Leave d={d} />
+                <Leave d={d} approx={isStale(vm)} />
               </div>
             ))}
           </section>
         );
       })}
-      {!vm.stops && <p className="m-muted">Lade Abfahrten …</p>}
+      {!vm.stops && <Skeleton rows={4} label="Abfahrten · lädt" />}
 
       {w && rain && (
         <section className="m-card">
@@ -291,6 +354,7 @@ function HomeTab({ vm, home }: { vm: ViewModel; home: SmartHome | null }) {
   const onCount = lights.filter((d) => d.on).length;
   const playing = speakers.some((s) => s.playing);
   const rooms = vm.climate?.rooms ?? [];
+  const [open, setOpen] = useState<string | null>(null);
 
   return (
     <>
@@ -321,29 +385,169 @@ function HomeTab({ vm, home }: { vm: ViewModel; home: SmartHome | null }) {
         </section>
       )}
 
-      {home && lights.length > 0 && (
-        <>
-          <h2 className="m-cap m-out">Licht</h2>
-          <div className="m-tiles">
-            {lights.map((d) => (
-              <LampTile key={d.id} d={d} home={home} big />
-            ))}
-          </div>
-        </>
-      )}
-
-      {rooms.length > 0 && (
-        <section className="m-card">
-          <div className="m-card-head">
-            <h2>Heizung</h2>
-            <span className="m-muted">{vm.climate?.presence === "AWAY" ? "Abwesend" : "Soll-Temperatur"}</span>
-          </div>
-          {rooms.map((r) => (
-            <HeatRow key={r.id ?? r.name} room={r} onDone={() => vm.reloadClimate?.()} />
-          ))}
-        </section>
-      )}
+      {vm.climateLoading && <Skeleton rows={3} label="Räume · lädt" />}
+      {roomList(lights, rooms).map((r) => (
+        <RoomRow
+          key={r.name}
+          label={r.label}
+          lamps={r.lamps}
+          climate={r.climate}
+          home={home}
+          open={open === r.name}
+          onToggle={() => setOpen(open === r.name ? null : r.name)}
+          onHeatDone={() => vm.reloadClimate?.()}
+        />
+      ))}
     </>
+  );
+}
+
+/** Räume in Grundriss-Reihenfolge; Bad, Balkon usw. kommen dazu, sobald dort eine Lampe ist */
+function roomList(lights: SmartDevice[], climate: ClimateRoom[]) {
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const names = [...FLOOR_PLAN.zones.map((z) => z.room)];
+  for (const d of lights) {
+    const z = zoneOfLamp(d);
+    if (!names.some((n) => same(n, z))) names.push(z);
+  }
+  for (const c of climate) if (!names.some((n) => same(n, c.name))) names.push(c.name);
+  return names
+    .map((name) => ({
+      name,
+      label: FLOOR_PLAN.zones.find((z) => same(z.room, name))?.label ?? name,
+      lamps: lights.filter((d) => same(zoneOfLamp(d), name)),
+      climate: climate.find((c) => same(c.name, name)),
+    }))
+    .filter((r) => r.lamps.length > 0 || r.climate);
+}
+
+/** Ein Raum als Zeile: Name, Temperatur, das Wichtigste als Etikett; Antippen klappt Lampen und Heizung auf */
+function RoomRow({
+  label,
+  lamps,
+  climate,
+  home,
+  open,
+  onToggle,
+  onHeatDone,
+}: {
+  label: string;
+  lamps: SmartDevice[];
+  climate?: ClimateRoom;
+  home: SmartHome | null;
+  open: boolean;
+  onToggle: () => void;
+  onHeatDone: () => void;
+}) {
+  const on = lamps.filter((d) => d.on).length;
+  const chips: { k: string; text: string }[] = [];
+  if (climate?.note && /fenster/i.test(climate.note)) chips.push({ k: "cool", text: "Fenster offen" });
+  else if (climate && climate.heatingPower > 0) chips.push({ k: "heat", text: climate.target ? `heizt auf ${fmtC(climate.target)}°` : "heizt" });
+  if (on) chips.push({ k: "light", text: `${on} ${on > 1 ? "Lampen" : "Lampe"} an` });
+
+  return (
+    <section className={`m-card m-room${open ? " open" : ""}`}>
+      <button type="button" className="m-room-head" onClick={onToggle} aria-expanded={open}>
+        <span className="m-room-name">
+          <b>{label}</b>
+          <span className="m-chips">
+            {chips.length ? (
+              chips.map((c) => (
+                <span key={c.k} className={`m-chip-s ${c.k}`}>
+                  {c.text}
+                </span>
+              ))
+            ) : (
+              <small className="m-muted">alles aus</small>
+            )}
+          </span>
+        </span>
+        {climate && Number.isFinite(climate.temperature) && <span className="m-room-temp">{fmtC(climate.temperature)}°</span>}
+        <svg className="m-room-arrow" viewBox="0 0 24 24" aria-hidden>
+          <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open && (
+        <div className="m-room-body">
+          {home && lamps.map((d) => <LampRow key={d.id} d={d} home={home} />)}
+          {climate && <HeatRow room={climate} label="Heizung" onDone={onHeatDone} />}
+          {!home && lamps.length > 0 && <p className="m-muted">Lampen nur in der Tablet-App</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Schalten mit Rückmeldung: sofort „schaltet …“, und wenn die Lampe nach
+ * 5 Sekunden nicht umgesprungen ist, „nicht geschaltet – nochmal?“.
+ */
+function useSwitch(d: SmartDevice, home: SmartHome) {
+  const [want, setWant] = useState<boolean | null>(null);
+  const [failed, setFailed] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => {
+    if (want !== null && Boolean(d.on) === want) {
+      clearTimeout(timer.current);
+      setWant(null);
+    }
+  }, [d.on, want]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const toggle = () => {
+    buzz();
+    const next = failed && want !== null ? want : !d.on;
+    setFailed(false);
+    setWant(next);
+    home.bridge.setOn(d.id, next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setFailed(true), 5000);
+  };
+  const pending = want !== null && !failed;
+  return { toggle, pending, failed: failed && want !== null };
+}
+
+/** Lampe als Zeile im aufgeklappten Raum: Name, Dimmer (wenn an und dimmbar), Schalter */
+function LampRow({ d, home }: { d: SmartDevice; home: SmartHome }) {
+  const sw = useSwitch(d, home);
+  const [level, setLevel] = useState(d.level ?? 100);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => setLevel(d.level ?? 100), [d.level]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <div className={`m-lamprow${sw.failed ? " failed" : ""}`}>
+      <span className="m-lamprow-name">
+        <b>{d.name}</b>
+        {(sw.pending || sw.failed || d.on === null) && (
+          <small>{sw.failed ? "nicht geschaltet – nochmal?" : sw.pending ? "schaltet …" : "offline"}</small>
+        )}
+      </span>
+      {d.on && d.dimmable && (
+        <input
+          type="range"
+          min={1}
+          max={100}
+          value={level}
+          aria-label={`${d.name} Helligkeit`}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            setLevel(v);
+            clearTimeout(timer.current);
+            timer.current = setTimeout(() => home.bridge.setLevel(d.id, v), 250);
+          }}
+        />
+      )}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={Boolean(d.on)}
+        aria-label={d.name}
+        className={`m-switch${d.on ? " on" : ""}${sw.pending ? " busy" : ""}`}
+        disabled={d.on === null}
+        onClick={sw.toggle}
+      >
+        <i />
+      </button>
+    </div>
   );
 }
 
@@ -353,12 +557,23 @@ function LampTile({ d, home, big }: { d: SmartDevice; home: SmartHome; big?: boo
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => setLevel(d.level ?? 100), [d.level]);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const sw = useSwitch(d, home);
   const slider = big && d.on && d.dimmable;
-  const sub = d.on ? (d.dimmable && d.level !== null ? `${d.level} %` : "an") : d.on === null ? "offline" : "aus";
+  const sub = sw.failed
+    ? "nicht geschaltet – nochmal?"
+    : sw.pending
+      ? "schaltet …"
+      : d.on
+        ? d.dimmable && d.level !== null
+          ? `${d.level} %`
+          : "an"
+        : d.on === null
+          ? "offline"
+          : "aus";
 
   return (
-    <div className={`m-lamp${d.on ? " on" : ""}${slider ? " wide" : ""}`}>
-      <button type="button" className="m-lamp-btn" onClick={() => home.bridge.setOn(d.id, !d.on)} disabled={d.on === null} aria-pressed={Boolean(d.on)}>
+    <div className={`m-lamp${d.on ? " on" : ""}${slider ? " wide" : ""}${sw.pending ? " busy" : ""}${sw.failed ? " failed" : ""}`}>
+      <button type="button" className="m-lamp-btn" onClick={sw.toggle} disabled={d.on === null} aria-pressed={Boolean(d.on)}>
         <LampIcon name={d.name} />
         <span>
           <b>{d.name}</b>
@@ -467,7 +682,7 @@ function Player({ d, home }: { d: SmartDevice; home: SmartHome }) {
 const fmtC = (n: number) => n.toLocaleString("de-DE", { minimumFractionDigits: n % 1 ? 1 : 0, maximumFractionDigits: 1 });
 
 /** Heizung eines Raums: − / + stellt in 0,5°-Schritten, gesendet wird 1,5 s nach dem letzten Tippen */
-function HeatRow({ room, onDone }: { room: ClimateRoom; onDone: () => void }) {
+function HeatRow({ room, label, onDone }: { room: ClimateRoom; label?: string; onDone: () => void }) {
   const [target, setTarget] = useState<number | null>(room.target ?? null);
   const [msg, setMsg] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -497,6 +712,7 @@ function HeatRow({ room, onDone }: { room: ClimateRoom; onDone: () => void }) {
   };
 
   const step = (d: number) => {
+    buzz();
     editing.current = true;
     const next = Math.min(25, Math.max(5, Math.round(((target ?? 19) + (target === null ? 0 : d)) * 2) / 2));
     setTarget(next);
@@ -517,7 +733,7 @@ function HeatRow({ room, onDone }: { room: ClimateRoom; onDone: () => void }) {
   return (
     <div className="m-heat">
       <span className="m-heat-name">
-        <b>{room.name}</b>
+        <b>{label ?? room.name}</b>
         <small className={room.heatingPower > 0 && !msg ? "m-late" : "m-muted"}>{info}</small>
       </span>
       <button type="button" className="m-round" aria-label={`${room.name} kälter`} disabled={target === null || room.id === undefined} onClick={() => step(-0.5)}>

@@ -39,11 +39,11 @@ declare global {
 
 /* ---------- Beispiel-Brücke für den Browser (?ha=mock) ---------- */
 
-function installMock() {
+function installMock(offline = false) {
   if (window.HaBridge) return;
   let state: HaState = {
-    status: "ready",
-    error: null,
+    status: offline ? "error" : "ready",
+    error: offline ? "nicht erreichbar" : null,
     entities: {
       "light.wohnzimmer_lampe": { s: "on", a: { friendly_name: "Wohnzimmer Lampe", brightness: 153, supported_color_modes: ["color_temp", "hs"] } },
       "light.schlafzimmer": { s: "off", a: { friendly_name: "Schlafzimmer", supported_color_modes: ["color_temp", "hs"] } },
@@ -86,7 +86,8 @@ export function useHomeAssistant(): HomeAssistant | null {
   const [state, setState] = useState<HaState | null>(null);
 
   useEffect(() => {
-    if (new URLSearchParams(location.search).get("ha") === "mock") installMock();
+    const q = new URLSearchParams(location.search).get("ha");
+    if (q === "mock" || q === "offline") installMock(q === "offline");
     const bridge = window.HaBridge;
     if (!bridge) return;
     try {
@@ -102,6 +103,29 @@ export function useHomeAssistant(): HomeAssistant | null {
   if (!state || state.status !== "ready" || typeof window === "undefined" || !window.HaBridge) return null;
   const bridge = window.HaBridge;
   return { state, call: (domain, service, data) => bridge.callService(domain, service, JSON.stringify(data)) };
+}
+
+/**
+ * Verbindungszustand der Brücke, auch wenn sie gerade nicht steht
+ * (useHomeAssistant gibt dann null zurück). null: keine Android-App.
+ */
+export function useHaStatus(): HaState["status"] | null {
+  const [status, setStatus] = useState<HaState["status"] | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get("ha");
+    if (q === "mock" || q === "offline") installMock(q === "offline");
+    const bridge = window.HaBridge;
+    if (!bridge) return;
+    try {
+      setStatus((JSON.parse(bridge.getState()) as HaState).status);
+    } catch {
+      /* noch nicht bereit */
+    }
+    const onEvent = (e: Event) => setStatus((e as CustomEvent<HaState>).detail.status);
+    window.addEventListener("homeassistant", onEvent);
+    return () => window.removeEventListener("homeassistant", onEvent);
+  }, []);
+  return status;
 }
 
 /* ---------- Geräte für die Zuhause-Seite ---------- */

@@ -32,6 +32,10 @@ export interface ViewModel {
   reloadClimate?: () => void;
   dishwasher?: DishwasherResponse | null;
   reloadDishwasher?: () => void;
+  /** wann die Abfahrten zuletzt geladen wurden (0 = noch nie) */
+  stopsAt?: number;
+  /** Heizung noch nicht geladen */
+  climateLoading?: boolean;
 }
 
 /* ---------------- gemeinsame Aufbereitung ---------------- */

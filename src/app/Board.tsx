@@ -155,6 +155,8 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
             reloadClimate: climate.reload,
             dishwasher: dishwasher.data?.configured ? dishwasher.data : null,
             reloadDishwasher: dishwasher.reload,
+            stopsAt: deps.lastOk,
+            climateLoading: climate.data === null,
           }}
         />
         {asleep && <div className="sleep-overlay" onClick={onSleepTap} aria-label="Antippen zum Aktivieren" />}
