@@ -106,3 +106,44 @@ export function ScheduleIcon(p: P) {
     </Svg>
   );
 }
+
+/** Wetter nach WMO-Code (Open-Meteo): Sonne, Wolke mit Sonne, Wolke, Nebel, Regen, Schnee, Gewitter */
+export function WeatherIcon({ code, ...p }: P & { code: number }) {
+  const cloud = <path d="M7 18h10a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 7 11.5 3.25 3.25 0 0 0 7 18z" />;
+  const cls = `w-wx ${p.className ?? ""}`;
+  if (code === 0)
+    return (
+      <Svg className={`${cls} sun`}>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </Svg>
+    );
+  if (code <= 2)
+    return (
+      <Svg className={`${cls} part`}>
+        <path className="w-wx-sun" d="M8 3v1.2M3.6 4.8l.9.9M2 9.2h1.2M10.3 6.4a3.2 3.2 0 0 0-5 3.4" />
+        <path d="M8.5 19h9a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 8.4 13 3 3 0 0 0 8.5 19z" />
+      </Svg>
+    );
+  if (code === 45 || code === 48)
+    return (
+      <Svg className={cls}>
+        <path d="M4 9h16M3 13h18M5 17h14" />
+      </Svg>
+    );
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86)
+    return (
+      <Svg className={cls}>
+        <path d="M7 15h10a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 7 8.5 3.25 3.25 0 0 0 7 15z" />
+        <path d="M8 19h.01M12 20h.01M16 19h.01M10 22h.01M14 22h.01" strokeWidth={3} />
+      </Svg>
+    );
+  if (code >= 51)
+    return (
+      <Svg className={`${cls} wet`}>
+        <path d="M7 15h10a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 7 8.5 3.25 3.25 0 0 0 7 15z" />
+        <path className="w-wx-drops" d={code >= 95 ? "M12 16l-2 4h3l-2 3" : "M8 18l-1 3M12 18l-1 3M16 18l-1 3"} />
+      </Svg>
+    );
+  return <Svg className={cls}>{cloud}</Svg>;
+}

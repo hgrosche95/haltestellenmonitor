@@ -276,6 +276,14 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+/** Ruhige Farbe je Rezept, aus dem Titel abgeleitet – bleibt also immer gleich */
+const CARD_COLORS = ["#f4c25b", "#e8a07a", "#9fbf8f", "#8fb3d9", "#c9a6d4", "#e3c08f", "#a9c9c0", "#e6a6a6"];
+function recipeColor(title: string) {
+  let h = 0;
+  for (const ch of title) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return CARD_COLORS[h % CARD_COLORS.length];
+}
+
 function RecipeList({ recipes, onOpen, onNew, onDelete }: { recipes: Recipe[]; onOpen: (r: Recipe) => void; onNew: () => void; onDelete: (r: Recipe) => void }) {
   const [confirm, setConfirm] = useState<string | null>(null);
   return (
@@ -294,7 +302,10 @@ function RecipeList({ recipes, onOpen, onNew, onDelete }: { recipes: Recipe[]; o
       ) : (
         <div className="k-cards">
           {recipes.map((r) => (
-            <div key={r.id} className="k-card" onClick={() => onOpen(r)}>
+            <div key={r.id} className="k-card" style={{ "--card-color": recipeColor(r.title) } as React.CSSProperties} onClick={() => onOpen(r)}>
+              <i className="k-card-stripe" aria-hidden>
+                <em>{r.title.trim().charAt(0).toUpperCase()}</em>
+              </i>
               <b>{r.title}</b>
               <span>
                 {r.steps.length} {r.steps.length === 1 ? "Schritt" : "Schritte"}{r.servings ? ` · ${r.servings}` : ""}
@@ -385,6 +396,14 @@ function RecipeForm({ onSaved, onCancel }: { onSaved: (r: Recipe) => void; onCan
 
 function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void; startTimer: (s: number, label: string) => void }) {
   const [step, setStep] = useState(-1); // -1 = Zutaten
+  const [have, setHave] = useState<Set<number>>(() => new Set());
+  const toggle = (i: number) =>
+    setHave((s0) => {
+      const s1 = new Set(s0);
+      if (s1.has(i)) s1.delete(i);
+      else s1.add(i);
+      return s1;
+    });
   const total = r.steps.length;
   const text = step < 0 ? null : r.steps[step];
   const durations = text ? findDurations(text) : [];
@@ -410,7 +429,9 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
           <svg className="k-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg> Rezepte
         </button>
         <h2>{r.title}</h2>
-        <span className="k-step-no">{step < 0 ? "Zutaten" : `Schritt ${step + 1} von ${total}`}</span>
+        <span className="k-step-no">
+          {step < 0 ? (r.ingredients.length ? `${have.size} von ${r.ingredients.length} da` : "Zutaten") : `Schritt ${step + 1} von ${total}`}
+        </span>
       </div>
       <div className="k-progress">
         {[-1, ...r.steps.map((_, i) => i)].map((i) => (
@@ -422,7 +443,20 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
         {step < 0 ? (
           <ul className="k-ingredients">
             {r.servings && <li className="k-muted">{r.servings}</li>}
-            {r.ingredients.length ? r.ingredients.map((x, i) => <li key={i}>{x}</li>) : <li className="k-muted">Keine Zutatenliste</li>}
+            {r.ingredients.length ? (
+              r.ingredients.map((x, i) => (
+                <li key={i} className={have.has(i) ? "have" : undefined} onClick={() => toggle(i)} role="checkbox" aria-checked={have.has(i)}>
+                  <span className="k-tick" aria-hidden>
+                    <svg viewBox="0 0 24 24">
+                      <path d="M5 12.5l4.5 4.5L19 7" />
+                    </svg>
+                  </span>
+                  {x}
+                </li>
+              ))
+            ) : (
+              <li className="k-muted">Keine Zutatenliste</li>
+            )}
           </ul>
         ) : (
           <p className={`k-step${text && text.length > 260 ? " long" : ""}`}>
@@ -834,7 +868,7 @@ export function Kitchen() {
 
         <section className="k-main">
           {view.kind === "recipe" ? (
-            <RecipeView r={view.r} onClose={() => setView({ kind: "list" })} startTimer={startFree} />
+            <RecipeView key={view.r.id} r={view.r} onClose={() => setView({ kind: "list" })} startTimer={startFree} />
           ) : view.kind === "new" ? (
             <RecipeForm
               onCancel={() => setView({ kind: "list" })}
