@@ -910,7 +910,7 @@ const nameMatches = (name: string, match: string[]) => match.some((m) => norm(na
  * FLOOR_PLAN.lamps, dann der Raum aus Google Home. Lampen ohne passenden Raum
  * landen im Wohnzimmer – dort stehen sie auch auf der Karte (offener Wohnbereich).
  */
-function zoneOfLamp(d: SmartDevice): string {
+export function zoneOfLamp(d: SmartDevice): string {
   const fixed = FLOOR_PLAN.lamps.find((l) => nameMatches(d.name, l.match));
   if (fixed) return fixed.room;
   const r = norm(d.room ?? "");
