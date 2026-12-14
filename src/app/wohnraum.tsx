@@ -24,7 +24,7 @@ import {
   type ViewModel,
 } from "./designs";
 import { useEmptyDishwasher } from "./dishwasher";
-import { LeaveButton, LightSheet, statusNote, useLongPress, useSmartHome, type SmartDevice, type SmartHome } from "./smarthome";
+import { LightSheet, leaveTargets, statusNote, useLongPress, useSmartHome, type SmartDevice, type SmartHome } from "./smarthome";
 import { MobileView, useIsPhone } from "./mobile";
 import { DishIcon, DropIcon, LampIcon, PendantIcon, RadiatorIcon, ScheduleIcon, StripIcon, WindowIcon } from "./icons";
 
@@ -95,7 +95,7 @@ export function WohnraumView({ vm }: { vm: ViewModel }) {
       }}
     >
       <TravelPage vm={vm} nav={nav} style={slide(0)} />
-      {hasHome && <HomePage vm={vm} home={home} nav={nav} style={slide(1)} />}
+      {hasHome && <HomePage vm={vm} home={home} nav={nav} style={slide(1)} onGone={() => setPage(0)} />}
     </div>
   );
 }
@@ -131,6 +131,14 @@ function DepMeta({ st, d }: { st: StopBoard; d: Dep }) {
   );
 }
 
+/** Die nächste Bahn für die gelbe Kachel (und die „Wir gehen“-Leiste) */
+function heroOf(vm: ViewModel) {
+  return (vm.stops ?? [])
+    .filter((st) => st.label === HERO.stop)
+    .flatMap((st) => prepare(st, vm.now).filter((d) => !d.cancelled && HERO.lines.includes(d.line)).map((d) => ({ st, d })))
+    .sort((x, y) => x.d.leaveMins - y.d.leaveMins)[0];
+}
+
 function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; style?: React.CSSProperties }) {
   const w = vm.weather && !vm.weather.error && vm.weather.hourly ? vm.weather : null;
   const rain = w ? rainSummary(w, vm.umbrellaThreshold) : null;
@@ -146,10 +154,7 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
     return () => clearTimeout(id);
   }, [noticeOpen]);
 
-  const heroCandidates = (vm.stops ?? [])
-    .filter((st) => st.label === HERO.stop)
-    .flatMap((st) => prepare(st, vm.now).filter((d) => !d.cancelled && HERO.lines.includes(d.line)).map((d) => ({ st, d })));
-  const hero = heroCandidates.sort((x, y) => x.d.leaveMins - y.d.leaveMins)[0];
+  const hero = heroOf(vm);
 
   return (
     <main className={`dW${wide ? " wide" : ""}`} data-theme={vm.theme} style={style}>
@@ -405,12 +410,23 @@ function RainDay({ w, now, threshold, fallback }: { w: WeatherResponse; now: num
 
 /* ---------------- Zuhause ---------------- */
 
-function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | null; nav: React.ReactNode; style?: React.CSSProperties }) {
+function HomePage({
+  vm,
+  home,
+  nav,
+  style,
+  onGone,
+}: {
+  vm: ViewModel;
+  home: SmartHome | null;
+  nav: React.ReactNode;
+  style?: React.CSSProperties;
+  onGone: () => void;
+}) {
   const [openRoom, setOpenRoom] = useState<string | null>(null);
   const [openLamp, setOpenLamp] = useState<SmartDevice | null>(null);
   const rooms = vm.climate?.rooms ?? [];
   const lights = home?.state.devices.filter((d) => d.kind !== "speaker") ?? [];
-  const onCount = lights.filter((d) => d.on).length;
   const heating = rooms.filter((r) => r.heatingPower > 0).map((r) => r.name);
   const paused = rooms.filter((r) => r.note);
 
@@ -421,7 +437,6 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
           <span>
             <h1>Die Wohnung</h1>
           </span>
-          {home && <LeaveButton home={home} />}
         </div>
         {home && statusNote(home)}
         <div className="w-plan-wrap">
@@ -461,11 +476,7 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
       </aside>
 
       <footer className="w-foot">
-        <span className="w-foot-info">
-          {fmtTime(vm.now)}
-          {home ? ` · ${onCount ? `${onCount} ${onCount > 1 ? "Lampen" : "Lampe"} an` : "Licht aus"}` : ""}
-          {vm.weather && !vm.weather.error ? ` · ${Math.round(vm.weather.current.temperature)}° draußen` : ""}
-        </span>
+        <GoBar vm={vm} home={home} rooms={rooms} onGone={onGone} />
         {nav}
       </footer>
 
@@ -492,6 +503,125 @@ function HomePage({ vm, home, nav, style }: { vm: ViewModel; home: SmartHome | n
         />
       )}
     </main>
+  );
+}
+
+/* ---------------- Wir gehen ---------------- */
+
+/** „Küche“ → „Küchenfenster“, „Büro“ → „Bürofenster“ */
+const windowName = (room: string) => `${room.replace(/che$/, "chen")}fenster`;
+
+const GONE_SECS = 8;
+
+/**
+ * Leiste unten im Dashboard: nächste Bahn, was noch an ist, „Wir gehen“.
+ * Antippen schaltet Licht und Musik aus, zeigt 8 s lang „Rückgängig“ und
+ * wechselt dann zum Monitor (Abfahrten). Die Heizung regelt tado per Geofencing.
+ */
+function GoBar({ vm, home, rooms, onGone }: { vm: ViewModel; home: SmartHome | null; rooms: ClimateRoom[]; onGone: () => void }) {
+  const [gone, setGone] = useState<{ lights: SmartDevice[]; music: SmartDevice[] } | null>(null);
+  const [left, setLeft] = useState(0);
+  const goneRef = useRef(onGone);
+  goneRef.current = onGone;
+
+  useEffect(() => {
+    if (!gone) return;
+    if (left <= 0) {
+      setGone(null);
+      goneRef.current();
+      return;
+    }
+    const id = setTimeout(() => setLeft((n) => n - 1), 1000);
+    return () => clearTimeout(id);
+  }, [gone, left]);
+
+  const hero = heroOf(vm);
+  const lightsOn = home?.state.devices.filter((d) => d.kind !== "speaker" && d.on).length ?? 0;
+  const playing = home?.state.devices.some((d) => d.kind === "speaker" && d.playing) ?? false;
+  const windows = rooms.filter((r) => r.note && /fenster/i.test(r.note)).map((r) => windowName(r.name));
+
+  if (gone) {
+    const l = gone.lights.length > 0;
+    const m = gone.music.length > 0;
+    const what = l && m ? "Licht und Musik aus" : l ? "Licht aus" : m ? "Musik aus" : "Es war schon alles aus";
+    return (
+      <div className="w-go gone" role="status">
+        <button type="button" className="w-go-msg" onClick={() => setLeft(0)} aria-label="Zum Monitor">
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M5 12.5l4.5 4.5L19 7" />
+          </svg>
+          <span>
+            {what}
+            {windows.length > 0 && (
+              <>
+                {" · "}
+                <em>
+                  {listDe(windows)} {windows.length > 1 ? "sind" : "ist"} noch offen
+                </em>
+              </>
+            )}
+          </span>
+        </button>
+        <button
+          type="button"
+          className="w-go-btn soft"
+          onClick={() => {
+            gone.lights.forEach((d) => home?.bridge.setOn(d.id, true));
+            gone.music.forEach((d) => home?.bridge.setPlaying?.(d.id, true));
+            setGone(null);
+          }}
+        >
+          Rückgängig · {left}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-go">
+      {hero && (
+        <button type="button" className={`w-go-tram ${hero.d.state}`} onClick={onGone} aria-label="Abfahrten zeigen">
+          <b>{hero.d.line}</b>
+          <span>
+            {hero.d.state === "go" ? "Jetzt los" : hero.d.leaveMins >= 60 ? `los um ${fmtTime(vm.now + hero.d.leaveMins * 60_000)}` : `los in ${hero.d.leaveMins} min`}
+          </span>
+        </button>
+      )}
+      <span className="w-go-state">
+        <span className="time">{fmtTime(vm.now)}</span>
+        {lightsOn > 0 && (
+          <span className="lamp">
+            {lightsOn} {lightsOn > 1 ? "Lampen" : "Lampe"} an
+          </span>
+        )}
+        {playing && <span className="music">Musik läuft</span>}
+        {windows.map((w) => (
+          <span className="win" key={w}>
+            {w} offen
+          </span>
+        ))}
+        {home && lightsOn === 0 && !playing && windows.length === 0 && <span>Alles aus</span>}
+      </span>
+      {home && (
+        <button
+          type="button"
+          className="w-go-btn"
+          disabled={home.state.status !== "ready"}
+          onClick={() => {
+            const t = leaveTargets(home);
+            t.lights.forEach((d) => home.bridge.setOn(d.id, false));
+            t.music.forEach((d) => home.bridge.setPlaying?.(d.id, false));
+            setGone(t);
+            setLeft(GONE_SECS);
+          }}
+        >
+          Wir gehen
+          <svg viewBox="0 0 24 24" aria-hidden>
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
+      )}
+    </div>
   );
 }
 

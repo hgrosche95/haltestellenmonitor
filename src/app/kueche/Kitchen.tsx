@@ -122,14 +122,70 @@ function useAlarm(ringing: boolean) {
   }, [ringing]);
 }
 
-function TimerCard({ t, i, now, update }: { t: Timer; i: number; now: number; update: ReturnType<typeof useTimers>["update"] }) {
-  const left = remaining(t, now);
-  const running = t.endsAt !== null;
-  const done = running && left <= 0;
-  const idle = !running && t.left <= 0;
-  const progress = t.total ? Math.min(1, Math.max(0, 1 - left / t.total)) : 0;
-  const reset = usePendingAction();
+type Update = ReturnType<typeof useTimers>["update"];
+const nameOf = (t: Timer, i: number) => t.label || `Timer ${i + 1}`;
 
+/**
+ * Kochplatz: ein großer Timer, der aus 3 m lesbar ist. Ein zweiter Timer
+ * erscheint nur als kleines Schild oben (antippen = nach vorn holen).
+ */
+function CookPlace({ timers, now, update }: { timers: Timer[]; now: number; update: Update }) {
+  const [pick, setPick] = useState<number | null>(null);
+  const [adding, setAdding] = useState(false);
+  const reset = usePendingAction();
+  const active = timers.map((t, i) => ({ t, i, left: remaining(t, now) })).filter((x) => x.t.endsAt !== null || x.t.left > 0);
+  const focus = active.find((x) => x.i === pick) ?? [...active].sort((a, b) => a.left - b.left)[0];
+  const other = active.find((x) => x !== focus);
+  const free = timers.findIndex((t) => t.endsAt === null && t.left <= 0);
+
+  const start = (m: number) => {
+    if (free < 0) return;
+    update(free, () => ({ label: "", total: m * 60, endsAt: Date.now() + m * 60_000, left: m * 60 }));
+    setPick(free);
+    setAdding(false);
+  };
+
+  const top = (
+    <div className="k-place-top">
+      {other && !adding && (
+        <button type="button" className="k-other" onClick={() => setPick(other.i)}>
+          <i />
+          {nameOf(other.t, other.i)} · {other.left <= 0 ? "fertig" : `${other.t.endsAt === null ? "Pause · " : ""}${fmt(other.left)}`}
+        </button>
+      )}
+      <span className="k-bigclock">{clock(now)}</span>
+    </div>
+  );
+
+  if (!focus || adding) {
+    return (
+      <section className="k-place">
+        {top}
+        <div className="k-place-idle">
+          <b>{adding ? "Zweiter Timer" : "Timer stellen"}</b>
+          <div className="k-presets">
+            {PRESETS.map((m) => (
+              <button key={m} onClick={() => start(m)}>
+                {m}
+                <small>min</small>
+              </button>
+            ))}
+          </div>
+          {adding && (
+            <button className="k-btn" onClick={() => setAdding(false)}>
+              Abbrechen
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  const { t, i, left } = focus;
+  const running = t.endsAt !== null;
+  const progress = t.total ? Math.min(1, Math.max(0, left / t.total)) : 0;
+  const R = 190;
+  const C = 2 * Math.PI * R;
   const add = (secs: number) =>
     update(i, (x) => {
       if (x.endsAt) return { ...x, endsAt: Math.max(Date.now(), x.endsAt) + secs * 1000, total: x.total + secs };
@@ -138,60 +194,73 @@ function TimerCard({ t, i, now, update }: { t: Timer; i: number; now: number; up
     });
 
   return (
-    <div className={`k-timer${done ? " ring" : ""}${!idle && !done ? " run" : ""}`} onClick={done ? () => update(i, () => EMPTY) : undefined}>
-      <div className="k-timer-head">
-        <span>{t.label || `Timer ${i + 1}`}</span>
-        {!idle && !done &&
-          (reset.pending ? (
-            <button className="k-undo" onClick={reset.cancel}>
-              Rückgängig · {reset.left} s
-            </button>
-          ) : (
-            <button className="k-x" onClick={() => reset.arm(() => update(i, () => EMPTY))} aria-label="Timer zurücksetzen">
-              <XIcon />
-            </button>
-          ))}
+    <section className={`k-place${running ? "" : " paused"}`}>
+      {top}
+      <div className="k-dial">
+        <svg viewBox="0 0 440 440" aria-hidden>
+          <circle cx="220" cy="220" r={R} className="k-dial-track" />
+          <circle cx="220" cy="220" r={R} className="k-dial-fill" strokeDasharray={`${C * progress} ${C}`} transform="rotate(-90 220 220)" />
+        </svg>
+        <span className="k-dial-text">
+          <span className="k-dial-name">{nameOf(t, i)}</span>
+          <span className="k-dial-time">{fmt(left)}</span>
+          <small>{running ? `fertig um ${clock(t.endsAt!)}` : "pausiert"}</small>
+        </span>
       </div>
-      {done ? (
-        <div className="k-timer-done">
-          <b>Fertig!</b>
-          <span>seit {fmt(-left)} · tippen zum Ausschalten</span>
-        </div>
-      ) : idle ? (
-        <div className="k-presets">
-          {PRESETS.map((m) => (
-            <button key={m} onClick={() => update(i, () => ({ label: "", total: m * 60, endsAt: Date.now() + m * 60_000, left: m * 60 }))}>
-              {m}
-              <small>min</small>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <>
-          <div className="k-run">
-            <svg className="k-ring" viewBox="0 0 132 132" aria-hidden>
-              <circle cx="66" cy="66" r="56" />
-              <circle cx="66" cy="66" r="56" className="k-ring-fill" strokeDasharray="352" strokeDashoffset={352 * (1 - progress)} transform="rotate(-90 66 66)" />
-            </svg>
-            <span className="k-run-text">
-              <span className="k-time">{fmt(left)}</span>
-              <small>{running ? `fertig um ${clock(t.endsAt!)}` : "pausiert"}</small>
-            </span>
-          </div>
-          <div className="k-timer-actions">
-            <button onClick={() => add(-30)}>−30 s</button>
-            <button
-              className="main"
-              onClick={() =>
-                update(i, (x) => (x.endsAt ? { ...x, endsAt: null, left: remaining(x, Date.now()) } : { ...x, endsAt: Date.now() + x.left * 1000 }))
-              }
-            >
-              {running ? "Pause" : "Weiter"}
-            </button>
-            <button onClick={() => add(30)}>+30 s</button>
-          </div>
-        </>
+      <div className="k-place-actions">
+        <button onClick={() => add(60)}>+1 min</button>
+        <button
+          onClick={() =>
+            update(i, (x) => (x.endsAt ? { ...x, endsAt: null, left: remaining(x, Date.now()) } : { ...x, endsAt: Date.now() + x.left * 1000 }))
+          }
+        >
+          {running ? "Pause" : "Weiter"}
+        </button>
+        {free >= 0 ? (
+          <button className="main" onClick={() => setAdding(true)}>
+            + Timer 2
+          </button>
+        ) : reset.pending ? (
+          <button className="main" onClick={reset.cancel}>
+            Rückgängig · {reset.left}
+          </button>
+        ) : (
+          <button className="main" onClick={() => reset.arm(() => update(i, () => EMPTY))}>
+            Löschen
+          </button>
+        )}
+      </div>
+      {free >= 0 && (
+        <button className="k-place-clear" onClick={() => (reset.pending ? reset.cancel() : reset.arm(() => update(i, () => EMPTY)))}>
+          {reset.pending ? `Rückgängig · ${reset.left} s` : "Timer löschen"}
+        </button>
       )}
+    </section>
+  );
+}
+
+/** Ganzer Bildschirm gelb, solange ein Timer abgelaufen ist */
+function TimerDone({ timers, now, update }: { timers: Timer[]; now: number; update: Update }) {
+  const list = timers.map((t, i) => ({ t, i, left: remaining(t, now) }));
+  const ring = list.find((x) => x.t.endsAt !== null && x.left <= 0);
+  if (!ring) return null;
+  const other = list.find((x) => x.i !== ring.i && (x.t.endsAt !== null || x.t.left > 0) && x.left > 0);
+  return (
+    <div className="k-done" role="alertdialog" aria-label={`${nameOf(ring.t, ring.i)} fertig`}>
+      <div className="k-done-text">
+        <span>Fertig</span>
+        <b>{nameOf(ring.t, ring.i)}</b>
+        <small>
+          seit {fmt(-ring.left)}
+          {other ? ` · ${nameOf(other.t, other.i)} läuft noch ${fmt(other.left)}` : ""}
+        </small>
+      </div>
+      <div className="k-done-actions">
+        <button onClick={() => update(ring.i, (x) => ({ ...x, total: 60, endsAt: Date.now() + 60_000, left: 60 }))}>+1 min</button>
+        <button className="main" onClick={() => update(ring.i, () => EMPTY)}>
+          Aus
+        </button>
+      </div>
     </div>
   );
 }
@@ -361,11 +430,7 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
         )}
       </div>
 
-      <div className="k-recipe-foot">
-        <button className="k-nav" disabled={step < 0} onClick={() => go(-1)} aria-label="Vorheriger Schritt">
-          <svg className="k-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
-        </button>
-        <div className="k-chips">
+      <div className="k-chips">
           {durations.map((d) => (
             <button key={d.label} className="k-chip" onClick={() => startTimer(d.seconds, d.label)}>
               <svg viewBox="0 0 24 24" aria-hidden>
@@ -380,8 +445,14 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
               Zutaten
             </button>
           )}
-        </div>
-        <button className="k-nav next" disabled={step >= total - 1} onClick={() => go(1)} aria-label="Nächster Schritt">
+      </div>
+      <div className="k-recipe-foot">
+        <button className="k-nav" disabled={step < 0} onClick={() => go(-1)}>
+          <svg className="k-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
+          zurück
+        </button>
+        <button className="k-nav next" disabled={step >= total - 1} onClick={() => go(1)}>
+          {step < 0 ? "Los geht's" : "weiter"}
           <svg className="k-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 5l7 7-7 7" /></svg>
         </button>
       </div>
@@ -758,11 +829,7 @@ export function Kitchen() {
   return (
     <div className={`k-root${night ? " dark" : ""}`} data-page={page} onPointerDown={() => setTouched(Date.now())}>
       <div className="k-cook">
-        <section className="k-timers">
-          {timers.map((t, i) => (
-            <TimerCard key={i} t={t} i={i} now={now} update={update} />
-          ))}
-        </section>
+        <CookPlace timers={timers} now={now} update={update} />
 
         <section className="k-main">
           {view.kind === "recipe" ? (
@@ -803,6 +870,8 @@ export function Kitchen() {
           )}
         </section>
       </div>
+
+      <TimerDone timers={timers} now={now} update={update} />
 
       <footer className="k-foot">
         <span className="k-foot-info">

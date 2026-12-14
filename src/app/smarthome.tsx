@@ -218,11 +218,18 @@ export function XIcon() {
 }
 
 /** „Ich gehe“: alle Lampen/Steckdosen aus, Musik pausieren (außer keepOnWhenLeaving) */
-export function LeaveButton({ home }: { home: SmartHome }) {
+/** Was beim Gehen ausgeht: Lampen, die an sind, und Musik, die läuft (ohne „bleibt an“-Geräte) */
+export function leaveTargets(home: SmartHome) {
   const keep = SMART_HOME.keepOnWhenLeaving.map((n) => n.trim().toLowerCase());
   const mine = home.state.devices.filter((d) => !keep.includes(d.name.trim().toLowerCase()));
-  const lights = mine.filter((d) => d.kind !== "speaker" && d.on);
-  const music = mine.filter((d) => d.kind === "speaker" && d.playing);
+  return {
+    lights: mine.filter((d) => d.kind !== "speaker" && d.on),
+    music: mine.filter((d) => d.kind === "speaker" && d.playing),
+  };
+}
+
+export function LeaveButton({ home }: { home: SmartHome }) {
+  const { lights, music } = leaveTargets(home);
   const [done, setDone] = useState(false);
   const pending = usePendingAction();
   // beim Ausführen den aktuellen Stand nehmen, nicht den vom Antippen
