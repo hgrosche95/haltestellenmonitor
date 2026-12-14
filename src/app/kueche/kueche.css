@@ -552,6 +552,34 @@
   gap: calc(0.6 * var(--u));
   cursor: pointer;
 }
+.k-card {
+  overflow: hidden;
+}
+.k-card-stripe {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 38%;
+  background: linear-gradient(135deg, transparent 30%, rgba(255, 255, 255, 0.35)), var(--card-color);
+}
+.k-root.dark .k-card-stripe {
+  opacity: 0.55;
+}
+.k-card-stripe em {
+  position: absolute;
+  left: calc(1.6 * var(--u));
+  top: calc(1.1 * var(--u));
+  width: calc(3.6 * var(--u));
+  height: calc(3.6 * var(--u));
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  color: #2b1a02;
+  font-style: normal;
+  font-weight: 800;
+  font-size: calc(1.7 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .k-card b {
   font-size: calc(2.6 * var(--u));
   line-height: 1.1;
@@ -712,8 +740,47 @@
 }
 .k-ingredients li {
   break-inside: avoid;
-  padding: calc(0.5 * var(--u)) 0;
+  padding: calc(0.9 * var(--u)) 0;
   border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: calc(1.2 * var(--u));
+  cursor: pointer;
+  transition: color 0.25s;
+}
+.k-tick {
+  flex: none;
+  width: calc(3.4 * var(--u));
+  height: calc(3.4 * var(--u));
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 calc(0.3 * var(--u)) var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s, box-shadow 0.2s;
+}
+.k-tick svg {
+  width: 60%;
+  height: 60%;
+  fill: none;
+  stroke: var(--bg);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.k-ingredients li.have {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.k-ingredients li.have .k-tick {
+  background: var(--ink);
+  box-shadow: none;
+}
+.k-ingredients li.have .k-tick svg {
+  opacity: 1;
 }
 /* große Flächen für nasse Hände: zurück 1/3, weiter 2/3 */
 .k-recipe-foot {

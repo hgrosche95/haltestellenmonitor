@@ -27,7 +27,7 @@ import { useEmptyDishwasher } from "./dishwasher";
 import { LightSheet, leaveTargets, statusNote, useLongPress, useSmartHome, type SmartDevice, type SmartHome } from "./smarthome";
 import { MobileView, useIsPhone } from "./mobile";
 import { daylightVars } from "./daylight";
-import { DishIcon, DropIcon, LampIcon, PendantIcon, RadiatorIcon, ScheduleIcon, StripIcon, WindowIcon } from "./icons";
+import { DishIcon, DropIcon, WeatherIcon, LampIcon, PendantIcon, RadiatorIcon, ScheduleIcon, StripIcon, WindowIcon } from "./icons";
 
 /* ---------------- Seitenwechsel ---------------- */
 
@@ -116,7 +116,9 @@ function LeaveNumber({ d, small }: { d: Dep; small?: boolean }) {
   return (
     <>
       <small>{small ? "danach" : "los in"}</small>
-      <b className={d.state === "soon" ? "w-soon" : undefined}>{d.leaveMins}</b>
+      <b className={d.state === "soon" ? "w-soon" : undefined}>
+        <RollNum v={d.leaveMins} />
+      </b>
       <small>min</small>
     </>
   );
@@ -171,7 +173,15 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
               </span>
             </div>
             <div className="w-hero-big">
-              <span>{hero.d.state === "go" ? "Jetzt los" : <>Los in {hero.d.leaveMins} min</>}</span>
+              <span>
+                {hero.d.state === "go" ? (
+                  "Jetzt los"
+                ) : (
+                  <>
+                    Los in <RollNum v={hero.d.leaveMins} /> min
+                  </>
+                )}
+              </span>
               <span className="w-hero-walk">{hero.st.walkMinutes ?? 0} min zu Fuß</span>
             </div>
             {/* Balken wird kürzer: voll = 10 min bis „los“, ab 2 min rot */}
@@ -260,7 +270,7 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
 
       {!wide && (
         <aside className="w-side">
-          <section className="w-card w-clock">
+          <section className={`w-card w-clock${rain && rainToday(w!, vm.now, vm.umbrellaThreshold) ? " rainy" : ""}`}>
             <div className="w-clock-top">
               <span className="w-time">{fmtTime(vm.now)}</span>
               <span className="w-date">
@@ -272,6 +282,7 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
             {w && rain && (
               <>
                 <div className="w-weather">
+                  <WeatherIcon code={w.current.weatherCode} />
                   <b>{Math.round(w.current.temperature)}°</b>
                   <span>
                     <b>{weatherWord(w.current.weatherCode)}</b>
@@ -338,6 +349,41 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
 }
 
 const EVENING_HOUR = 19;
+
+/** Regnet es heute noch (oder abends: morgen tagsüber)? Dann färbt sich die Uhr-Karte leicht blau. */
+function rainToday(w: WeatherResponse, now: number, threshold: number) {
+  const evening = new Date(now).getHours() >= EVENING_HOUR && (w.tomorrow?.length ?? 0) >= 2;
+  const day = (evening ? w.tomorrow : w.day) ?? [];
+  return day.some((h) => (evening || Date.parse(h.time) + 3_600_000 > now) && h.rainProbability >= threshold);
+}
+
+/**
+ * Zahl, die beim Wechsel nach oben wegrollt (8 → 7).
+ * Die alte Zahl bleibt kurz stehen und schiebt sich mit der neuen nach oben.
+ */
+function RollNum({ v }: { v: number }) {
+  const last = useRef(v);
+  const [from, setFrom] = useState<number | null>(null);
+  useEffect(() => {
+    if (last.current === v) return;
+    setFrom(last.current);
+    last.current = v;
+    const id = setTimeout(() => setFrom(null), 700);
+    return () => clearTimeout(id);
+  }, [v]);
+  if (from === null) return <>{v}</>;
+  return (
+    <span className="w-roll" aria-label={String(v)}>
+      <span className="w-roll-col" aria-hidden>
+        <span>{from}</span>
+        <span>{v}</span>
+      </span>
+      <span className="w-roll-size" aria-hidden>
+        {v}
+      </span>
+    </span>
+  );
+}
 
 /** Regen heute von 6 bis 24 Uhr als Balkenstreifen mit Jetzt-Linie, abends morgen 8 bis 18 Uhr */
 function RainDay({ w, now, threshold, fallback }: { w: WeatherResponse; now: number; threshold: number; fallback: string }) {
@@ -839,13 +885,14 @@ function FloorPlan({
     if (r.note && /fenster/i.test(r.note)) return "cool";
     return r.heatingPower > 0 ? "heat" : null;
   };
+  // alle Schimmer sind immer da und blenden nur ein und aus (weicher Übergang statt Springen)
   const glows = FLOOR_PLAN.radiators.flatMap((r) => {
+    if (!ROOM_SHAPES[r.room]) return [];
     const k = state(r.room);
-    const shape = ROOM_SHAPES[r.room];
-    return k && shape ? [{ id: `fp-${k}-${norm(r.room)}`, k, room: r.room, cx: r.x + r.w / 2, cy: r.y + r.h / 2 }] : [];
+    return (["heat", "cool"] as const).map((kind) => ({ id: `fp-${kind}-${norm(r.room)}`, k: kind, on: k === kind, room: r.room, cx: r.x + r.w / 2, cy: r.y + r.h / 2 }));
   });
-  const lit = placed.flatMap((p) => (p.d.on && ROOM_SHAPES[p.room] ? [{ id: `fp-light-${norm(p.d.id)}`, room: p.room, cx: p.x, cy: p.y }] : []));
-  const seen = new Set([...glows.map((g) => g.k), ...(lit.length ? ["light"] : [])]);
+  const lit = placed.flatMap((p) => (ROOM_SHAPES[p.room] ? [{ id: `fp-light-${norm(p.d.id)}`, on: p.d.on, room: p.room, cx: p.x, cy: p.y }] : []));
+  const seen = new Set([...glows.filter((g) => g.on).map((g) => g.k), ...(lit.some((g) => g.on) ? ["light"] : [])]);
 
   return (
     <div className="w-plan-box">
@@ -876,7 +923,7 @@ function FloorPlan({
           <path key={d} className="w-floor" d={d} />
         ))}
         {[...glows, ...lit].map((g) => (
-          <rect key={g.id} className="w-glow" x={VX} y={VY} width={VW} height={VH} fill={`url(#${g.id})`} clipPath={`url(#fp-clip-${norm(g.room)})`} />
+          <rect key={g.id} className={`w-glow${g.on ? "" : " off"}`} x={VX} y={VY} width={VW} height={VH} fill={`url(#${g.id})`} clipPath={`url(#fp-clip-${norm(g.room)})`} />
         ))}
         {/* nur die großen Möbel als feine Linien (nach Floorplanner-Vorlage und Fotos) */}
         <g className="w-furniture">

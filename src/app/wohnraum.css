@@ -480,6 +480,53 @@
   align-items: center;
   gap: calc(var(--u) * 1.1);
 }
+.w-wx {
+  width: calc(var(--u) * 3.8);
+  height: calc(var(--u) * 3.8);
+  flex: none;
+  color: var(--text);
+}
+.w-wx.sun,
+.w-wx .w-wx-sun {
+  color: #d99a1c;
+  stroke: #d99a1c;
+}
+.w-wx .w-wx-drops {
+  stroke: var(--water);
+}
+/* Regen heute: Uhr-Karte leicht blau */
+.w-clock {
+  transition: background 1.2s ease;
+}
+.dW .w-clock.rainy {
+  background: linear-gradient(180deg, rgba(47, 127, 224, 0.14), rgba(47, 127, 224, 0.03) 65%), var(--panel);
+}
+.dW[data-theme="dark"] .w-clock.rainy {
+  background: linear-gradient(180deg, rgba(86, 140, 200, 0.16), rgba(86, 140, 200, 0.03) 65%), var(--panel);
+}
+/* rollende Minuten */
+.w-roll {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.w-roll-size {
+  visibility: hidden;
+}
+.w-roll-col {
+  position: absolute;
+  inset: 0 0 auto 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: w-roll 0.6s cubic-bezier(0.3, 0.8, 0.3, 1) forwards;
+}
+@keyframes w-roll {
+  to {
+    transform: translateY(-50%);
+  }
+}
 .w-weather > b {
   font-size: calc(var(--u) * 3.6);
   font-weight: 800;
@@ -934,7 +981,10 @@
 }
 /* Zustand als Schimmer auf dem Boden: rot heizt, blau Fenster offen, gelb Licht */
 .w-glow {
-  animation: w-fade-in 0.6s ease both;
+  transition: opacity 0.7s ease;
+}
+.w-glow.off {
+  opacity: 0;
 }
 .w-glow-heat {
   stop-color: var(--glow-heat);
