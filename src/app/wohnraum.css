@@ -367,6 +367,11 @@
 .w-late {
   color: var(--late);
 }
+/* Verspätung: Planzeit durchgestrichen vor der neuen Zeit */
+.w-was {
+  opacity: 0.6;
+  text-decoration-thickness: 0.1em;
+}
 .w-strike {
   text-decoration: line-through;
   opacity: 0.6;

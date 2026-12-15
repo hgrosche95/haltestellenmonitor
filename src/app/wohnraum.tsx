@@ -128,8 +128,18 @@ function DepMeta({ st, d }: { st: StopBoard; d: Dep }) {
   return (
     <>
       {st.label}
-      {!d.cancelled && <> · ab {d.depClock}</>}
-      {d.delay ? <b className="w-late"> +{d.delay}</b> : !d.realtime && !d.cancelled ? " (Plan)" : null}
+      {!d.cancelled && <> · ab <DepTime d={d} /></>}
+      {!d.delay && !d.realtime && !d.cancelled ? " (Plan)" : null}
+    </>
+  );
+}
+
+/** Abfahrtszeit; bei Verspätung steht die Planzeit durchgestrichen davor */
+function DepTime({ d }: { d: Dep }) {
+  if (!d.plannedClock) return <>{d.depClock}</>;
+  return (
+    <>
+      <s className="w-was">{d.plannedClock}</s> <b className="w-late">{d.depClock}</b>
     </>
   );
 }
@@ -168,8 +178,8 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
               <span className="w-badge light">{hero.d.line}</span>
               <span className="w-hero-dest">{hero.d.destination}</span>
               <span className="w-hero-meta">
-                ab {hero.st.label} · {hero.d.depClock}
-                {hero.d.delay ? ` · +${hero.d.delay}` : hero.d.realtime ? " · pünktlich" : " · laut Plan"}
+                ab {hero.st.label} · <DepTime d={hero.d} />
+                {hero.d.delay ? null : hero.d.realtime ? " · pünktlich" : " · laut Plan"}
               </span>
             </div>
             <div className="w-hero-big">
@@ -252,8 +262,7 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
                     <span className="w-row-text">
                       <b className={d.cancelled ? "w-strike" : undefined}>{d.destination}</b>
                       <span>
-                        {d.cancelled ? "fällt aus" : `ab ${d.depClock}`}
-                        {d.delay ? <b className="w-late"> +{d.delay}</b> : null}
+                        {d.cancelled ? "fällt aus" : <>ab <DepTime d={d} /></>}
                       </span>
                     </span>
                     <span className="w-leave">
@@ -976,7 +985,7 @@ function FloorPlan({
         const k = state(z.room);
         const lamp = placed.some((p) => p.room === z.room && p.d.on);
         const note = r
-          ? r.note ?? (r.target === undefined ? "aus" : r.heatingPower > 0 ? `heizt auf ${r.target}°` : `${lamp ? "Licht an · " : ""}Soll ${r.target}°`)
+          ? r.note ?? (r.target !== undefined && r.heatingPower > 0 ? `heizt auf ${r.target}°` : undefined)
           : undefined;
         return (
           <button
