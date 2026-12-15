@@ -460,21 +460,27 @@ function RecipeView({ r, onClose, startTimer }: { r: Recipe; onClose: () => void
           </ul>
         ) : (
           <p className={`k-step${text && text.length > 260 ? " long" : ""}`}>
-            <span>{parts.map((x, i) => (i % 2 ? <mark key={i}>{x}</mark> : x))}</span>
+            <span>
+              {parts.map((x, i) => {
+                const d = i % 2 ? durations.find((y) => y.label === x) : undefined;
+                return d ? (
+                  <button key={i} className="k-dur" onClick={() => startTimer(d.seconds, d.label)} aria-label={`${d.label} Timer starten`}>
+                    <svg viewBox="0 0 24 24" aria-hidden>
+                      <circle cx="12" cy="13" r="8" />
+                      <path d="M12 9v4l2.5 2M9 2h6" />
+                    </svg>
+                    {x}
+                  </button>
+                ) : (
+                  x
+                );
+              })}
+            </span>
           </p>
         )}
       </div>
 
       <div className="k-chips">
-          {durations.map((d) => (
-            <button key={d.label} className="k-chip" onClick={() => startTimer(d.seconds, d.label)}>
-              <svg viewBox="0 0 24 24" aria-hidden>
-                <circle cx="12" cy="13" r="8" />
-                <path d="M12 9v4l2.5 2M9 2h6" />
-              </svg>
-              {d.label} Timer starten
-            </button>
-          ))}
           {step >= 0 && (
             <button className="k-chip soft" onClick={() => setStep(-1)}>
               Zutaten
