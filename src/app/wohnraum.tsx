@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FLOOR_PLAN, HERO, SOLAR } from "@/config";
 import { useHomeAssistant } from "./homeassistant";
-import type { ClimateRoom, DishwasherResponse, StopBoard, WeatherResponse } from "@/lib/types";
+import type { ClimateRoom, DishwasherResponse, StopBoard, TripRef, TripStops, WeatherResponse } from "@/lib/types";
 import {
   ClimateAllButtons,
   dateLong,
@@ -144,6 +144,69 @@ function DepTime({ d }: { d: Dep }) {
   );
 }
 
+/** Halte vor der eigenen Haltestelle für das Linienband, alle 30 s neu */
+function useTripStops(trip?: TripRef): TripStops["stops"] | null {
+  const key = trip ? `${trip.line}|${trip.code}|${trip.planned}` : "";
+  const [data, setData] = useState<{ key: string; stops: TripStops["stops"] } | null>(null);
+  useEffect(() => {
+    if (!trip) return;
+    let alive = true;
+    const load = () =>
+      fetch(`/api/trip?${new URLSearchParams({ ...trip })}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: TripStops | null) => {
+          if (alive && j?.stops?.length) setData({ key, stops: j.stops });
+        })
+        .catch(() => {});
+    load();
+    const id = setInterval(load, 30_000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return data?.key === key ? data.stops : null;
+}
+
+/** Linienband: die letzten Halte bis zur eigenen Haltestelle, die Bahn als Punkt dazwischen */
+function LineBand({ d, now, children }: { d: Dep; now: number; children: React.ReactNode }) {
+  const stops = useTripStops(d.trip);
+  if (!stops || stops.length < 2) return <>{children}</>;
+  const t = stops.map((s) => Date.parse(s.at));
+  const last = stops.length - 1;
+  const far = now < t[0];
+  let pos = last;
+  if (far) pos = 0;
+  else
+    for (let i = 0; i < last; i++)
+      if (now < t[i + 1]) {
+        pos = i + Math.max(0, Math.min(1, (now - t[i]) / Math.max(1, t[i + 1] - t[i])));
+        break;
+      }
+  const left = t.slice(0, last).filter((x) => x > now).length;
+  const label = far ? `noch mehr als ${last} Stationen` : left > 1 ? `noch ${left} Stationen` : left === 1 ? "noch 1 Station" : now < t[last] ? "fährt gleich ein" : "ist da";
+  const x = (i: number) => 15 + (i * 81) / last;
+  return (
+    <div className="w-band">
+      <span className="w-band-label">{label}</span>
+      <div className="w-band-track" aria-hidden>
+        <span className="w-band-line" />
+        <span className="w-band-rest" style={{ left: `${far ? 2 : x(pos)}%` }} />
+        {stops.map((s, i) => (
+          <span key={i} className={`w-band-stop${i === last ? " own" : t[i] <= now ? " passed" : ""}`} style={{ left: `${x(i)}%` }}>
+            <i />
+            <em>{s.name}</em>
+          </span>
+        ))}
+        <span className={`w-band-tram${far ? " far" : ""}`} style={{ left: `${far ? 2 : x(pos)}%` }}>
+          {d.line}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /** Die nächste Bahn für die gelbe Kachel (und die „Wir gehen“-Leiste) */
 function heroOf(vm: ViewModel) {
   return (vm.stops ?? [])
@@ -194,12 +257,14 @@ function TravelPage({ vm, nav, style }: { vm: ViewModel; nav: React.ReactNode; s
               </span>
               <span className="w-hero-walk">{hero.st.walkMinutes ?? 0} min zu Fuß</span>
             </div>
-            {/* Balken wird kürzer: voll = 10 min bis „los“, ab 2 min rot */}
-            {hero.d.state !== "go" && (
-              <span className="w-hero-bar" aria-hidden>
-                <span style={{ width: `${Math.min(100, Math.max(4, hero.d.leaveMins * 10))}%` }} />
-              </span>
-            )}
+            {/* Linienband: wo die Bahn gerade ist. Ohne Daten der Balken (voll = 10 min bis „los“) */}
+            <LineBand d={hero.d} now={vm.now}>
+              {hero.d.state !== "go" && (
+                <span className="w-hero-bar" aria-hidden>
+                  <span style={{ width: `${Math.min(100, Math.max(4, hero.d.leaveMins * 10))}%` }} />
+                </span>
+              )}
+            </LineBand>
           </div>
         )}
 
@@ -607,7 +672,7 @@ function GoBar({ vm, home, rooms, onGone }: { vm: ViewModel; home: SmartHome | n
     const m = gone.music.length > 0;
     const what = l && m ? "Licht und Musik aus" : l ? "Licht aus" : m ? "Musik aus" : "Es war schon alles aus";
     return (
-      <div className="w-go gone" role="status">
+      <div className="w-gobar gone" role="status">
         <button type="button" className="w-go-msg" onClick={() => setLeft(0)} aria-label="Zum Monitor">
           <svg viewBox="0 0 24 24" aria-hidden>
             <path d="M5 12.5l4.5 4.5L19 7" />
@@ -640,7 +705,7 @@ function GoBar({ vm, home, rooms, onGone }: { vm: ViewModel; home: SmartHome | n
   }
 
   return (
-    <div className="w-go">
+    <div className="w-gobar">
       {hero && (
         <button type="button" className={`w-go-tram ${hero.d.state}`} onClick={onGone} aria-label="Abfahrten zeigen">
           <b>{hero.d.line}</b>

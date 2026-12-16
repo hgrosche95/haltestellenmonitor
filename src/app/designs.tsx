@@ -9,7 +9,7 @@ import { WohnraumView } from "./wohnraum";
 import { useEffect, useRef, useState } from "react";
 import { HERO } from "@/config";
 import { LeaveButton, LightsCard, MusicCard, usePendingAction, useSmartHome, type SmartHome } from "./smarthome";
-import type { CalendarEvent, ClimateResponse, ClimateRoom, Departure, DishwasherResponse, StopBoard, WeatherResponse } from "@/lib/types";
+import type { CalendarEvent, ClimateResponse, ClimateRoom, Departure, DishwasherResponse, StopBoard, TripRef, WeatherResponse } from "@/lib/types";
 
 const TZ = "Europe/Berlin";
 
@@ -53,6 +53,7 @@ export interface Dep {
   plannedClock?: string;
   delay?: number;
   realtime: boolean;
+  trip?: TripRef;
 }
 
 export function prepare(stop: StopBoard, now: number): Dep[] {
@@ -78,6 +79,7 @@ export function prepare(stop: StopBoard, now: number): Dep[] {
         plannedClock: late ? fmtTime(Date.parse(d.planned)) : undefined,
         delay: late ? d.delayMinutes : undefined,
         realtime: d.realtime,
+        trip: d.trip,
       };
     });
 }

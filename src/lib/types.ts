@@ -12,6 +12,21 @@ export interface Departure {
   cancelled: boolean;
   /** Verkehrsmittel: tram | ubahn | bus | sbahn | train | other */
   mode: string;
+  /** Kennung der Fahrt für /api/trip (Haltestellenfolge) */
+  trip?: TripRef;
+}
+
+export interface TripRef {
+  line: string;
+  code: string;
+  stop: string;
+  /** Planzeit an dieser Haltestelle (ISO), daraus Datum/Uhrzeit für den VRR */
+  planned: string;
+}
+
+/** Haltestellen vor (und inkl.) der eigenen, mit Ankunftszeit (Echtzeit, sonst Plan) */
+export interface TripStops {
+  stops: { name: string; at: string }[];
 }
 
 export interface StopBoard {
