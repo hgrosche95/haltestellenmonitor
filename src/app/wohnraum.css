@@ -275,6 +275,108 @@
     animation: none;
   }
 }
+/* Linienband: letzte Halte bis zur eigenen Haltestelle */
+.w-band {
+  margin-top: calc(var(--u) * 0.7);
+}
+.w-band-label {
+  display: block;
+  font-size: calc(var(--u) * 1.35);
+  font-weight: 800;
+}
+.w-band-track {
+  position: relative;
+  height: calc(var(--u) * 5.2);
+}
+.w-band-line,
+.w-band-rest {
+  position: absolute;
+  top: calc(var(--u) * 1.6);
+  height: calc(var(--u) * 0.6);
+  transform: translateY(-50%);
+  border-radius: 999px;
+}
+/* links offen: die Strecke geht weiter */
+.w-band-line {
+  left: 0;
+  right: 4%;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%);
+  mask-image: linear-gradient(90deg, transparent, #000 12%);
+  background: rgba(43, 26, 2, 0.16);
+}
+.w-band-rest {
+  right: 4%;
+  /* Strecke, die die Bahn noch fährt */
+  background: var(--hero-ink);
+  transition: left 1s linear;
+}
+.w-band-stop {
+  position: absolute;
+  top: calc(var(--u) * 1.6);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.w-band-stop i {
+  width: calc(var(--u) * 1.1);
+  height: calc(var(--u) * 1.1);
+  margin-top: calc(var(--u) * -0.55);
+  border-radius: 50%;
+  background: #fff6e3;
+  border: calc(var(--u) * 0.25) solid var(--hero-ink);
+  box-sizing: border-box;
+}
+.w-band-stop.passed i {
+  background: rgba(43, 26, 2, 0.3);
+  border-color: transparent;
+}
+.w-band-stop.own i {
+  width: calc(var(--u) * 1.9);
+  height: calc(var(--u) * 1.9);
+  margin-top: calc(var(--u) * -0.95);
+  background: var(--hero-ink);
+  border: 0;
+}
+.w-band-stop em {
+  font-style: normal;
+  font-size: calc(var(--u) * 1.05);
+  font-weight: 700;
+  margin-top: calc(var(--u) * 0.5);
+  max-width: calc(var(--u) * 9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.75;
+}
+.w-band-stop.own em {
+  font-weight: 800;
+  opacity: 1;
+}
+.w-band-tram {
+  position: absolute;
+  top: calc(var(--u) * 1.6);
+  transform: translate(-50%, -50%);
+  width: calc(var(--u) * 3.2);
+  height: calc(var(--u) * 3.2);
+  border-radius: 50%;
+  background: var(--hero-ink);
+  color: var(--hero);
+  font-size: calc(var(--u) * 0.95);
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 calc(var(--u) * 0.5) rgba(43, 26, 2, 0.15);
+  transition: left 1s linear;
+}
+/* weiter weg als das Band reicht: Punkt links außen, leicht verblasst */
+.w-band-tram.far {
+  transform: translate(0, -50%);
+}
+.w-hero.soon .w-band-rest {
+  background: #a3321f;
+}
 .w-hero-walk {
   font-size: calc(var(--u) * 1.4);
   font-weight: 600;
@@ -759,7 +861,7 @@
 }
 
 /* ---- „Wir gehen“-Leiste (Dashboard) ---- */
-.w-go {
+.w-gobar {
   flex: 1;
   min-width: 0;
   height: calc(var(--u) * 6);
@@ -772,11 +874,11 @@
   color: #f6efe6;
   box-shadow: 0 20px 40px -22px rgba(18, 22, 29, 0.6);
 }
-.dW[data-theme="dark"] .w-go {
+.dW[data-theme="dark"] .w-gobar {
   background: #0c0907;
   box-shadow: inset 0 0 0 1px rgba(250, 243, 236, 0.08);
 }
-.w-go button {
+.w-gobar button {
   border: none;
   font: inherit;
   color: inherit;
@@ -907,7 +1009,7 @@
   font-style: normal;
   color: #9cc2f2;
 }
-.w-go button:active:not(:disabled) {
+.w-gobar button:active:not(:disabled) {
   transform: scale(0.97);
 }
 

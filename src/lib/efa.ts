@@ -1,5 +1,5 @@
-import { EFA_BASE_URL, type StopConfig } from "@/config";
-import type { Departure, StopBoard } from "./types";
+import { EFA_BASE_URL, TIMEZONE, type StopConfig } from "@/config";
+import type { Departure, StopBoard, TripRef, TripStops } from "./types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -109,9 +109,15 @@ function toDeparture(ev: any): Departure | null {
     ev?.location?.disassembledName ??
     undefined;
 
+  const tripCode = t.properties?.tripCode;
+  const stopId = ev?.location?.parent?.id ?? ev?.location?.id;
+  const trip: TripRef | undefined =
+    t.id && tripCode !== undefined && stopId ? { line: String(t.id), code: String(tripCode), stop: String(stopId), planned } : undefined;
+
   return {
     line,
     destination,
+    trip,
     platform: platform ? String(platform) : undefined,
     planned,
     estimated,
@@ -226,4 +232,45 @@ export async function findStops(query: string) {
     type: l?.type,
     matchQuality: l?.matchQuality,
   }));
+}
+
+
+/**
+ * Haltestellenfolge einer Fahrt bis zur eigenen Haltestelle (XML_STOPSEQCOORD_REQUEST).
+ * `before` = wie viele Halte davor. Zeiten: Echtzeit-Ankunft, sonst Plan.
+ */
+export async function fetchTripStops(trip: TripRef, before = 4): Promise<TripStops> {
+  const when = new Date(trip.planned);
+  const part = (o: Intl.DateTimeFormatOptions) => when.toLocaleString("en-CA", { timeZone: TIMEZONE, hour12: false, ...o });
+  const date = part({ year: "numeric", month: "2-digit", day: "2-digit" }).replace(/-/g, "");
+  const time = part({ hour: "2-digit", minute: "2-digit" }).replace(":", "");
+  const params = new URLSearchParams({
+    outputFormat: "rapidJSON",
+    line: trip.line,
+    stop: trip.stop,
+    tripCode: trip.code,
+    date,
+    time,
+    tStOTType: "all",
+    useRealtime: "1",
+  });
+  const res = await fetch(`${EFA_BASE_URL}/XML_STOPSEQCOORD_REQUEST?${params}`, {
+    headers: { Accept: "application/json", "User-Agent": "haltestellenmonitor (private)" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`EFA HTTP ${res.status}`);
+  const raw: any = await res.json();
+  const seq: any[] = Array.isArray(raw?.leg?.stopSequence) ? raw.leg.stopSequence : [];
+  const own = seq.findIndex((l) => (l?.parent?.id ?? l?.id) === trip.stop || String(l?.id ?? "").startsWith(trip.stop + ":"));
+  if (own < 0) return { stops: [] };
+  return {
+    stops: seq
+      .slice(Math.max(0, own - before), own + 1)
+      .map((l) => ({
+        name: cleanName(String(l?.parent?.disassembledName ?? l?.parent?.name ?? l?.name ?? "")),
+        at: String(l?.arrivalTimeEstimated ?? l?.departureTimeEstimated ?? l?.arrivalTimePlanned ?? l?.departureTimePlanned ?? ""),
+      }))
+      .filter((x) => x.name && x.at),
+  };
 }

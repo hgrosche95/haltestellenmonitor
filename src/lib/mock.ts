@@ -16,6 +16,7 @@ function dep(line: string, destination: string, plannedIn: number, delay?: numbe
     realtime: delay !== undefined,
     cancelled,
     mode: "tram",
+    trip: { line: `mock-${line}`, code: "1", stop: "mock", planned: inMin(plannedIn) },
   };
 }
 
