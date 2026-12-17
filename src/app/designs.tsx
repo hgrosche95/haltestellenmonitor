@@ -628,7 +628,7 @@ function ClimateCard({ vm }: { vm: ViewModel }) {
  * „Alle aus“ (läuft erst nach 5 s, bis dahin rückgängig) und „Zeitplan“,
  * sobald ein Raum manuell gesteuert ist.
  */
-export function ClimateAllButtons({ rooms, onDone }: { rooms: ClimateRoom[]; onDone: () => void }) {
+export function ClimateAllButtons({ rooms, onDone, pill = "b-pill" }: { rooms: ClimateRoom[]; onDone: () => void; pill?: string }) {
   const pending = usePendingAction();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -656,14 +656,14 @@ export function ClimateAllButtons({ rooms, onDone }: { rooms: ClimateRoom[]; onD
   return (
     <>
       {anyManual && (
-        <button type="button" className="b-pill" disabled={busy} onClick={() => send("resume")}>
+        <button type="button" className={pill} disabled={busy} onClick={() => send("resume")}>
           Zeitplan
         </button>
       )}
       {!allOff && (
         <button
           type="button"
-          className={`b-pill${pending.pending ? " warn" : ""}`}
+          className={`${pill}${pending.pending ? " warn" : ""}`}
           disabled={busy}
           onClick={() => (pending.pending ? pending.cancel() : pending.arm(() => void send("off")))}
         >

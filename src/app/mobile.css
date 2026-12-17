@@ -817,3 +817,21 @@
 .m-switch:disabled {
   opacity: 0.35;
 }
+
+/* Heizung: „Alle aus“ / „Zeitplan“ */
+.m-heat-all {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.m-heat-all.wide {
+  justify-content: flex-end;
+  margin: -4px 0 4px;
+}
+.m-heat-all.wide .m-muted {
+  margin-right: auto;
+}
+.m-chip.warn {
+  background: var(--late) !important;
+  color: #fff !important;
+}

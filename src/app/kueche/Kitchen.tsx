@@ -193,6 +193,15 @@ function CookPlace({ timers, now, update }: { timers: Timer[]; now: number; upda
       const l = Math.max(0, x.left + secs);
       return { ...x, left: l, total: Math.max(x.total, l) };
     });
+  /** Abziehen nur, solange danach noch mindestens 1 min übrig bleibt – sonst würde er sofort klingeln */
+  const canSub = left > 60;
+  const sub = (secs: number) =>
+    update(i, (x) => {
+      const l = remaining(x, Date.now()) - secs;
+      if (l < 1) return x;
+      const total = Math.max(l, x.total - secs);
+      return x.endsAt ? { ...x, endsAt: x.endsAt - secs * 1000, total } : { ...x, left: l, total };
+    });
 
   return (
     <section className={`k-place${running ? "" : " paused"}${running && left <= 30 ? " last" : running && left <= 120 ? " near" : ""}`}>
@@ -209,7 +218,14 @@ function CookPlace({ timers, now, update }: { timers: Timer[]; now: number; upda
         </span>
       </div>
       <div className="k-place-actions">
-        <button onClick={() => add(60)}>+1 min</button>
+        <span className="k-adjust">
+          <button onClick={() => sub(60)} disabled={!canSub} aria-label="1 Minute abziehen">
+            −1
+          </button>
+          <button onClick={() => add(60)} aria-label="1 Minute dazu">
+            +1 min
+          </button>
+        </span>
         <button
           onClick={() =>
             update(i, (x) => (x.endsAt ? { ...x, endsAt: null, left: remaining(x, Date.now()) } : { ...x, endsAt: Date.now() + x.left * 1000 }))
