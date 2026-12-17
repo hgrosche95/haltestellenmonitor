@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FLOOR_PLAN, HERO } from "@/config";
 import type { ClimateRoom, StopBoard } from "@/lib/types";
-import { dateLong, fmtTime, groupEvents, prepare, rainSummary, weatherWord, weekday, type Dep, type ViewModel } from "./designs";
+import { ClimateAllButtons, dateLong, fmtTime, groupEvents, prepare, rainSummary, weatherWord, weekday, type Dep, type ViewModel } from "./designs";
 import { LeaveButton, type SmartDevice, type SmartHome } from "./smarthome";
 import { LampIcon } from "./icons";
 import { useHaStatus } from "./homeassistant";
@@ -222,7 +222,9 @@ function StartTab({ vm, home, go }: { vm: ViewModel; home: SmartHome | null; go:
         <section className="m-card">
           <div className="m-card-head">
             <h2>Heizung</h2>
-            <span className="m-muted">Soll-Temperatur</span>
+            <span className="m-heat-all">
+              <ClimateAllButtons rooms={vm.climate.rooms} onDone={() => vm.reloadClimate?.()} pill="m-chip" />
+            </span>
           </div>
           {vm.climate.rooms.map((r) => (
             <HeatRow key={r.id ?? r.name} room={r} onDone={() => vm.reloadClimate?.()} />
@@ -368,6 +370,13 @@ function HomeTab({ vm, home }: { vm: ViewModel; home: SmartHome | null }) {
         </div>
         {home && <LeaveButton home={home} />}
       </header>
+
+      {rooms.length > 0 && (
+        <div className="m-heat-all wide">
+          <span className="m-muted">Heizung</span>
+          <ClimateAllButtons rooms={rooms} onDone={() => vm.reloadClimate?.()} pill="m-chip" />
+        </div>
+      )}
 
       {home && speakers.length > 0 && (
         <section className="m-card">
