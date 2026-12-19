@@ -1,0 +1,46 @@
+button.sv-launch, .sv-body button {
+  cursor:pointer; font:700 16px/1.2 "Manrope Variable",sans-serif;
+  border:none; border-radius:18px; min-height:46px; padding:10px 16px;
+  color:#262117; background:#fffaf0;
+}
+button.sv-launch {display:flex; align-items:center; gap:10px; white-space:nowrap; flex:none}
+button.sv-launch.sv-on {background:#f4c25b}
+.sv-launch span {font-size:14px; opacity:.85; margin-left:auto}
+.m button.sv-launch {width:100%;margin-bottom:14px; padding:15px 20px;box-shadow:var(--glass-shadow)}
+.k-root button.sv-launch {margin-left:auto; padding:7px 12px}
+.k-root .k-foot-info {overflow:auto}
+.k-root .k-tabs {flex:none}
+.k-root.dark button.sv-launch,.dW[data-theme="dark"] button.sv-launch,.m[data-theme="dark"] button.sv-launch {
+  background:#473a31; color:#ffe5bd;
+}
+@media(max-width:1050px){
+  .k-root button.sv-launch span {display:none}
+}
+.sv {padding:0; margin:auto; border:0; border-radius:28px; color:#25221f;
+  width:min(94vw,480px);max-height:94vh;overflow:auto;background:#f5eee4;
+  font:600 16px/1.4 "Manrope Variable",sans-serif;font-variant-numeric:tabular-nums}
+.sv::backdrop {background:#130e0a88}
+.sv-body {padding:20px;display:grid;gap:12px}
+.sv-body header,.sv-power,.sv-shot,.sv-time div {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sv-body header h2 {margin:0 auto 0 2px;font-size:22px}
+.sv-body header button {font-size:24px;padding:4px;width:46px;border-radius:50%}
+.sv-body small {font-size:14px;opacity:.82}
+.sv-body strong {display:block;font-size:clamp(28px,5vw,39px);line-height:1.2}
+.sv-body button:disabled {opacity:.55}
+.sv-body section {padding:16px;border-radius:20px}
+.sv-power {background:linear-gradient(115deg,#ffe5a7,#f4c25b)}
+.sv-shot,.sv-confirm {background:#252930;color:#fff8ee}
+.sv-shot button,.sv-confirm button {background:#ffd47d}
+.sv-confirm button {margin-top:10px;width:100%}
+.sv-time {background:#fffaf0}
+.sv-time div {margin-top:10px;flex-wrap:wrap}
+.sv-time button {background:#eee5d7;padding:8px;flex:auto}
+.sv-time span {flex:auto}
+.sv-body p {margin:0}
+.sv-body [role=alert],.sv-time p {color:#96341c}
+@media(max-width:420px),(max-height:650px){
+  .sv-body {padding:14px;gap:9px}
+  .sv-body section {padding:12px}
+  .sv-body button {font-size:14px;padding:8px}
+  .sv-time div {gap:4px}
+}

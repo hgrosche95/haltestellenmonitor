@@ -1,4 +1,5 @@
 "use client";
+import { Silvia } from "../Silvia";
 
 /**
  * Küche im Wohnraum-Stil. Fire HD 8 (und andere Tablets): zwei Seiten
@@ -800,6 +801,13 @@ function LightTile({ d, onToggle, onLong }: { d: SmartDevice; onToggle: () => vo
 /* ------------------------------------------------------------------ */
 
 export function Kitchen() {
+  // Uhrzeit und gespeicherte Küchentimer sind erst auf dem Tablet bekannt.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return mounted ? <KitchenClient /> : null;
+}
+
+function KitchenClient() {
   const [now, setNow] = useState(() => Date.now());
   const { timers, update, startFree } = useTimers();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -945,6 +953,7 @@ export function Kitchen() {
             </span>
           ))}
         </span>
+        <Silvia />
         <nav className="k-tabs">
           <button className={page === "cook" ? "on" : ""} onClick={() => setPage("cook")}>
             Kochen

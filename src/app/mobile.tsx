@@ -1,4 +1,5 @@
 "use client";
+import { Silvia } from "./Silvia";
 
 /**
  * Handy-Ansicht des Entwurfs „Wohnraum“ (schmale Bildschirme bis 700 px):
@@ -378,6 +379,7 @@ function HomeTab({ vm, home }: { vm: ViewModel; home: SmartHome | null }) {
         </div>
       )}
 
+      <Silvia />
       {home && speakers.length > 0 && (
         <section className="m-card">
           <Player d={speakers[0]} home={home} />

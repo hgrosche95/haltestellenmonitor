@@ -1,4 +1,5 @@
 "use client";
+import { Silvia } from "./Silvia";
 
 /**
  * Entwurf „Wohnraum“ (Standard): zwei Seiten zum Wischen.
@@ -564,6 +565,7 @@ function HomePage({
           <span>
             <h1>Die Wohnung</h1>
           </span>
+          <Silvia />
         </div>
         {home && statusNote(home)}
         <div className="w-plan-wrap">
