@@ -6,6 +6,7 @@ import { useHomeAssistant } from "./homeassistant";
 
 const plug = "switch.kuche_kaffeemaschine_silvia";
 const timer = "timer.silvia_abschaltung";
+const warmupMs = 30 * 60_000;
 
 function clock(seconds: number) {
   const s = Math.max(0, Math.floor(seconds));
@@ -58,12 +59,28 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
   const showTimer = quick && on && active && Number.isFinite(finish);
+  const warmup = on && since > 0 && since <= now;
+  const left = Math.max(0, since + warmupMs - now);
+  const earlyStop = active && automation && finish < since + warmupMs;
+  const progress = warmup && (
+    <div className="sv-warm">
+      <b>{left === 0 ? "Vorwärmzeit erreicht" : left < 60_000 ? "Noch unter 1 Min." :
+        "Bereit in ca. " + Math.ceil(left / 60_000) + " Min."}</b>
+      <progress aria-label="Geschätzte Vorwärmzeit" max={warmupMs} value={warmupMs - left} />
+      {earlyStop && left > 0 && <em>Timer schaltet vorher aus</em>}
+    </div>
+  );
   useEffect(() => {
-    if (!open && !showTimer) return;
+    if (!open && !(quick && on)) return;
     setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [open, showTimer, finish]);
+    const sync = () => setNow(Date.now());
+    const id = setInterval(sync, open || showTimer ? 1000 : 5000);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [open, quick, on, showTimer, since]);
   useEffect(() => {
     if (!open) return;
     const dialog = panel.current!;
@@ -120,6 +137,7 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
         }}>
         {pending ? "Schaltet …" : on ? "Ausschalten" : "Einschalten"}
       </button>
+      {progress}
       {error && <small role="alert">Keine Bestätigung. Bitte an der Steckdose prüfen.</small>}
     </section> : launch}
     {open && createPortal(<dialog className="sv" ref={panel} aria-label="Rancilio Silvia"
@@ -136,6 +154,8 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
               {on?"Ausschalten":confirm?"Abbrechen":"Einschalten"}
             </button>
           </section>
+          {progress}
+          {warmup && <small>30 Min. ab Steckdose ein · Schätzung ohne Temperaturmessung</small>}
           {confirm && !on && <section className="sv-confirm">
             Nur vor Ort und beaufsichtigt einschalten. Wasserstand und Schalter geprüft?
             <button disabled={!!pending} onClick={()=>send("turn_on")}>Jetzt einschalten</button>

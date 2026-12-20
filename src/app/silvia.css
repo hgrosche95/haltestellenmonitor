@@ -26,6 +26,16 @@ button.sv-launch.sv-on {background:#f4c25b}
 }
 .m .sv-on + .sv-power-toggle {background:var(--hero);color:var(--hero-ink)}
 .sv-quick small {grid-column:1/-1;color:var(--late);padding:4px 10px}
+.sv-warm {display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;font-size:14px}
+.sv-quick .sv-warm {grid-column:1/-1;padding:5px 10px 6px;font-size:13px}
+.sv-warm progress {
+  appearance:none;flex:1;min-width:55px;width:0;height:7px;border:0;
+  border-radius:9px;overflow:hidden;background:#95755038;accent-color:#ac5818;
+}
+.sv-warm progress::-webkit-progress-bar {background:transparent}
+.sv-warm progress::-webkit-progress-value {background:#ae5716;border-radius:9px}
+.m[data-theme="dark"] .sv-warm progress::-webkit-progress-value {background:#ffd47d}
+.sv-warm em {flex-basis:100%;font-style:normal;color:var(--late,#96341c)}
 @media(max-width:350px){
   .sv-quick svg {display:none}
   .m .sv-quick button.sv-launch {grid-template-columns:1fr}
