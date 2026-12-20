@@ -48,6 +48,10 @@ function installMock(offline = false) {
       "switch.kuche_kaffeemaschine_silvia": { s: "on", a: {} },
       "sensor.kuche_kaffeemaschine_silvia_leistung": { s: "1062", a: {} },
       "sensor.silvia_einschaltzeit": { s: String(Date.now()/1000 - 1650), a: {} },
+      "sensor.silvia_heizzyklus": { s: "0", a: {} },
+      "input_boolean.silvia_wochenplan": { s: "off", a: {} },
+      "input_datetime.silvia_zielzeit": { s: "08:00:00", a: {} },
+      "automation.silvia_wochenplan": { s: "on", a: {} },
       "automation.silvia_abschalttimer": { s: "on", a: {} },
       "timer.silvia_abschaltung": { s: "idle", a: {} },
       "light.wohnzimmer_lampe": { s: "on", a: { friendly_name: "Wohnzimmer Lampe", brightness: 153, supported_color_modes: ["color_temp", "hs"] } },
@@ -70,6 +74,7 @@ function installMock(offline = false) {
     callService: (_domain, service, json) => {
       const d = JSON.parse(json) as { entity_id: string; brightness_pct?: number; volume_level?: number };
       const id = d.entity_id;
+      if (id === "input_datetime.silvia_zielzeit") return set(id, JSON.parse(json).time);
       if (id === "timer.silvia_abschaltung") {
         if (service === "start") set(id, "active", { finishes_at: new Date(Date.now()+Number(JSON.parse(json).duration)*1000).toISOString() });
         if (service === "cancel") set(id, "idle");

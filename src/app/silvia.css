@@ -70,8 +70,18 @@ button.sv-launch.sv-on {background:#f4c25b}
 .sv-time div {margin-top:10px;flex-wrap:wrap}
 .sv-time button {background:#eee5d7;padding:8px;flex:auto}
 .sv-time span {flex:auto}
+.sv-time button[aria-pressed=true] {background:#283e35;color:white}
+.sv-cycle {display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;flex-basis:100%;
+  padding:10px 12px;border-radius:14px;background:#ffe2b5;color:#613508;font-variant-numeric:tabular-nums}
+.sv-cycle.ready {background:#d2f3dd;color:#13482c}
+.sv-cycle.ready progress::-webkit-progress-value {background:#207343}
+.sv-cycle small {flex-basis:100%;font-size:12px}
+.sv-quick .sv-cycle small {color:inherit;padding:0}
+.sv-time input {font:inherit;min-height:44px;background:white;color:#292522;border:1px solid #ac9882;border-radius:12px;padding:4px 8px}
 .sv-body p {margin:0}
 .sv-body [role=alert],.sv-time p {color:#96341c}
+.sv-time .sv-note {font-size:13px;color:#604e40;margin-top:6px}
+.sv-schedule {grid-column:1/-1;font-size:13px;padding:4px 10px}
 @media(max-width:420px),(max-height:650px){
   .sv-body {padding:14px;gap:9px}
   .sv-body section {padding:12px}

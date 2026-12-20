@@ -1,0 +1,69 @@
+{
+  "alias": "Silvia Wochenplan",
+  "mode": "single",
+  "triggers": [
+    {
+      "trigger": "time_pattern",
+      "minutes": "/1",
+      "seconds": "0"
+    }
+  ],
+  "conditions": [
+    {
+      "condition": "state",
+      "entity_id": "input_boolean.silvia_wochenplan",
+      "state": "on"
+    },
+    {
+      "condition": "template",
+      "value_template": "{% set goal = as_local(as_datetime(as_timestamp(now()) + 1200)) %}\n{{ goal.weekday() < 5 and goal.strftime('%H:%M:00') == states('input_datetime.silvia_zielzeit') }}"
+    },
+    {
+      "condition": "state",
+      "entity_id": "switch.kuche_kaffeemaschine_silvia",
+      "state": "off"
+    },
+    {
+      "condition": "state",
+      "entity_id": "automation.silvia_abschalttimer",
+      "state": "on"
+    },
+    {
+      "condition": "state",
+      "entity_id": "timer.silvia_abschaltung",
+      "state": "idle"
+    },
+    {
+      "condition": "state",
+      "entity_id": "binary_sensor.kuche_kaffeemaschine_silvia_problem",
+      "state": "off"
+    }
+  ],
+  "actions": [
+    {
+      "action": "timer.start",
+      "target": {
+        "entity_id": "timer.silvia_abschaltung"
+      },
+      "data": {
+        "duration": "00:45:00"
+      }
+    },
+    {
+      "condition": "state",
+      "entity_id": "timer.silvia_abschaltung",
+      "state": "active"
+    },
+    {
+      "condition": "state",
+      "entity_id": "input_boolean.silvia_wochenplan",
+      "state": "on"
+    },
+    {
+      "action": "switch.turn_on",
+      "target": {
+        "entity_id": "switch.kuche_kaffeemaschine_silvia"
+      }
+    }
+  ]
+}
