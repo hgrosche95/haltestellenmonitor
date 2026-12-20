@@ -2,6 +2,8 @@
 
 Die gemeinsame Komponente `src/app/Silvia.tsx` erscheint im Dashboard des Handys, im Grundriss-Kopf und in der Küchenfußzeile. Für Gerätedaten und Befehle benötigt sie die Android-HaBridge im Heimnetz. Browser ohne Bridge können die manuelle Stoppuhr nutzen. Die Web-App sendet keine Home-Assistant-Zugangsdaten an den Server.
 
+Der Fortschritt rechnet ab Einschalten der Steckdose mit 30 Minuten für einen Kaltstart. Er misst keine Temperatur. Der Startzeitpunkt passt nur, wenn die Maschine dabei eingeschaltet ist. Ein früher ablaufender Abschalttimer bleibt unverändert.
+
 ## Entwicklung ohne Heimnetz
 
 `npm ci`, dann `MOCK_DATA=1 npm run dev` in einer Linux-Shell. Im normalen Browser ohne Gerätebrücke `/?ha=mock&smarthome=mock` oder `/kueche?ha=mock` aufrufen. Das Dashboard bei 390 × 844 und 1280 × 800 sowie die Küche bei 962 × 601 testen. Die Beispieldaten simulieren die Bestätigung, keinen echten Timerablauf. Für Offline-Tests `?ha=offline` verwenden. Keine lokalen Zugangsdaten oder APKs in die Entwicklungsumgebung kopieren.
