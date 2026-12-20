@@ -2,11 +2,56 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useHomeAssistant } from "./homeassistant";
+import { useHomeAssistant, type HomeAssistant } from "./homeassistant";
 
 const plug = "switch.kuche_kaffeemaschine_silvia";
 const timer = "timer.silvia_abschaltung";
-const warmupMs = 30 * 60_000;
+const warmupMs = 20 * 60_000;
+const waits = [30, 60, 90];
+const planId = "input_boolean.silvia_wochenplan";
+const timeId = "input_datetime.silvia_zielzeit";
+
+function WeekPlan({ha}: {ha: HomeAssistant}) {
+  const entities = ha.state.entities;
+  const enabled = entities[planId]?.s;
+  const target = entities[timeId]?.s?.slice(0,5);
+  const [edit,setEdit] = useState(target);
+  const [pending,setPending] = useState("");
+  const [error,setError] = useState(false);
+  useEffect(()=>setEdit(target),[target]);
+  useEffect(()=>{
+    if (!pending) return;
+    if (pending === enabled || pending === target) { setPending(""); return; }
+    const id = setTimeout(()=>{setPending("");setError(true);},8000);
+    return ()=>clearTimeout(id);
+  },[pending,enabled,target]);
+  if (!["on","off"].includes(enabled) || !/^\d\d:\d\d$/.test(target??"")) return null;
+  const active = enabled === "on";
+  const ready = entities["automation.silvia_wochenplan"]?.s === "on" &&
+    entities["automation.silvia_abschalttimer"]?.s === "on";
+  const changed = edit !== target;
+  const [hour,min] = (edit||target).split(":").map(Number);
+  const minutes = hour*60+min-warmupMs/60000;
+  const start = clock((minutes+1440)%1440);
+  function save() {
+    setError(false);
+    setPending(changed ? edit : active?"off":"on");
+    try {
+      if (changed) ha.call("input_datetime","set_datetime",{entity_id:timeId,time:edit+":00"});
+      else ha.call("input_boolean",active?"turn_off":"turn_on",{entity_id:planId});
+    } catch { setPending("");setError(true); }
+  }
+  return <section className="sv-time">
+    <b>Mo–Fr · {active?"Plan an":"Plan aus"}</b>
+    <div><label htmlFor="silvia-time">Bereit um</label>
+      <input id="silvia-time" type="time" value={edit??""} disabled={!!pending} onChange={ev=>setEdit(ev.target.value)}/>
+      <button disabled={!!pending || !edit || (!ready && !active)} onClick={save}>
+        {pending?"Speichert …":changed?"Speichern":active?"Deaktivieren":"Aktivieren"}</button></div>
+    <small>{ready ? "Start um "+start+(minutes<0?" am Vortag":"")+" · Aus nach 45 Min." : "Plan nicht verfügbar"}</small>
+    <p className="sv-note">Nur unter Aufsicht nutzen. Vor jedem Start Wasserstand und Schalter prüfen. Der Plan wiederholt sich wöchentlich.</p>
+    {error && <p role="alert">Keine Bestätigung. Plan prüfen.</p>}
+  </section>;
+}
 
 function clock(seconds: number) {
   const s = Math.max(0, Math.floor(seconds));
@@ -60,13 +105,37 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
   const panel = useRef<HTMLDialogElement>(null);
   const showTimer = quick && on && active && Number.isFinite(finish);
   const warmup = on && since > 0 && since <= now;
+  const [wait, setWait] = useState(60);
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem("silvia:wait"));
+      if (waits.includes(saved)) setWait(saved);
+    } catch { /* Speicher im WebView optional */ }
+  }, []);
+  const cycle = Number(e?.["sensor.silvia_heizzyklus"]?.s) * 1000;
+  const age = Math.floor((now-cycle)/1000);
+  const valid = cycle >= since + warmupMs && age >= 0 && w >= 0 && w < 10;
+  const windowOpen = valid && age >= wait && age < wait + 15;
+  const timing = valid && age < wait + 15;
+  const cycleText = !Number.isFinite(cycle) || !Number.isFinite(w) ? "Zyklusdaten fehlen" :
+    w >= 800 ? "Heizt · Zyklus läuft" :
+    !valid ? "Warte auf kurzen Heizzyklus" :
+    age < wait ? "Bezugsfenster in " + (wait-age) + " s" :
+    windowOpen ? "Bezugsfenster · noch " + (wait+15-age) + " s" :
+    "Fenster vorbei · nächster Zyklus folgt";
   const left = Math.max(0, since + warmupMs - now);
   const earlyStop = active && automation && finish < since + warmupMs;
   const progress = warmup && (
     <div className="sv-warm">
       <b>{left === 0 ? "Vorwärmzeit erreicht" : left < 60_000 ? "Noch unter 1 Min." :
         "Bereit in ca. " + Math.ceil(left / 60_000) + " Min."}</b>
-      <progress aria-label="Geschätzte Vorwärmzeit" max={warmupMs} value={warmupMs - left} />
+      {left > 0 ? <progress aria-label="Geschätzte Vorwärmzeit" max={warmupMs} value={warmupMs - left} /> :
+        <div className={"sv-cycle"+(windowOpen?" ready":"")}>
+          <b>{cycleText}</b>
+          {timing && <progress aria-label="Geschätztes Bezugsfenster" max={windowOpen?15:wait}
+            value={windowOpen?wait+15-age:age} />}
+          {timing && <small>Schätzung · nur im Brühmodus</small>}
+        </div>}
       {earlyStop && left > 0 && <em>Timer schaltet vorher aus</em>}
     </div>
   );
@@ -74,13 +143,13 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
     if (!open && !(quick && on)) return;
     setNow(Date.now());
     const sync = () => setNow(Date.now());
-    const id = setInterval(sync, open || showTimer ? 1000 : 5000);
+    const id = setInterval(sync, 1000);
     document.addEventListener("visibilitychange", sync);
     return () => {
       clearInterval(id);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [open, quick, on, showTimer, since]);
+  }, [open, quick, on, since]);
   useEffect(() => {
     if (!open) return;
     const dialog = panel.current!;
@@ -138,6 +207,10 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
         {pending ? "Schaltet …" : on ? "Ausschalten" : "Einschalten"}
       </button>
       {progress}
+      {e?.[planId]?.s === "on" && <div className="sv-schedule">
+        Mo–Fr · {automation && e?.["automation.silvia_wochenplan"]?.s==="on" && /^\d\d:\d\d/.test(e?.[timeId]?.s??"")
+          ? "Bereit um "+e[timeId].s.slice(0,5) : "Plan prüfen"}
+      </div>}
       {error && <small role="alert">Keine Bestätigung. Bitte an der Steckdose prüfen.</small>}
     </section> : launch}
     {open && createPortal(<dialog className="sv" ref={panel} aria-label="Rancilio Silvia"
@@ -155,7 +228,15 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
             </button>
           </section>
           {progress}
-          {warmup && <small>30 Min. ab Steckdose ein · Schätzung ohne Temperaturmessung</small>}
+          {warmup && <small>20 Min. ab Einschalten · keine Temperaturmessung</small>}
+          {warmup && <section className="sv-time">
+            <b>Heizzyklus-Assistent</b>
+            <p className="sv-note">Wartezeit nach Heizende für das 15-Sekunden-Fenster. Nach Dampfbezug nicht verwenden.</p>
+            <div>{waits.map(n => <button key={n} aria-pressed={wait===n} onClick={()=>{
+              setWait(n);
+              try { localStorage.setItem("silvia:wait",String(n)); } catch { /* nur Sitzung */ }
+            }}>{n} s</button>)}</div>
+          </section>}
           {confirm && !on && <section className="sv-confirm">
             Nur vor Ort und beaufsichtigt einschalten. Wasserstand und Schalter geprüft?
             <button disabled={!!pending} onClick={()=>send("turn_on")}>Jetzt einschalten</button>
@@ -173,6 +254,7 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
         </> : <p>Keine Verbindung zu Home Assistant. Die Stoppuhr funktioniert auch offline.</p>}
         {pending && <small role="status">Warte auf Bestätigung …</small>}
         {error && <p role="alert">Keine Bestätigung. Bitte an der Steckdose prüfen.</p>}
+        {ha && <WeekPlan ha={ha}/>}
         <Espresso/>
         <small>Die Stoppuhr endet beim Schließen. Der Abschalttimer läuft in Home Assistant weiter.</small>
       </div>
