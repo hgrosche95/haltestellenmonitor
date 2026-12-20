@@ -36,7 +36,7 @@ function Espresso() {
   </section>;
 }
 
-export function Silvia() {
+export function Silvia({ quick = false }: { quick?: boolean }) {
   const ha = useHomeAssistant();
   const e = ha?.state.entities;
   const state = e?.[plug]?.s;
@@ -57,12 +57,18 @@ export function Silvia() {
   const [error, setError] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
+  const showTimer = quick && on && active && Number.isFinite(finish);
+  useEffect(() => {
+    if (!open && !showTimer) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [open, showTimer, finish]);
   useEffect(() => {
     if (!open) return;
     const dialog = panel.current!;
     dialog.showModal();
-    const id = setInterval(() => setNow(Date.now()),1000);
-    return () => {clearInterval(id); dialog.close(); trigger.current?.focus();};
+    return () => {dialog.close(); trigger.current?.focus();};
   }, [open]);
   useEffect(() => {
     if (!pending) return;
@@ -89,11 +95,33 @@ export function Silvia() {
   useEffect(() => setHasBridge(Boolean(window.HaBridge)), []);
   const offline = hasBridge ? "Offline" : "Stoppuhr";
   const status = !online ? offline : !on ? "Aus" : w >= 800 ? "Heizt" : w >= 30 && w <= 80 ? "Pumpe?" : "Ein";
-  return <>
-    <button ref={trigger} className={"sv-launch"+(on?" sv-on":"")} aria-haspopup="dialog"
+  const lastTap = useRef(-Infinity);
+  if (quick && !hasBridge && !ha) return null;
+  const launch = (
+    <button type="button" ref={trigger} className={"sv-launch"+(on?" sv-on":"")} aria-haspopup="dialog"
       onClick={() => {setNow(Date.now());setOpen(true);}}>
       <Cup/><b>Silvia</b><span>{status}{on ? " · "+watts : ""}</span>
+      {showTimer && <span className="sv-remaining">
+        {!automation ? "Abschaltung inaktiv" : finish > now ? "Aus in "+clock(Math.ceil((finish-now)/1000)) : "Status prüfen"}
+      </span>}
     </button>
+  );
+  return <>
+    {quick ? <section className="sv-quick" aria-label="Kaffeemaschine">
+      {launch}
+      <button type="button" className="sv-power-toggle" disabled={!online || !!pending}
+        aria-label={on ? "Silvia ausschalten" : "Silvia einschalten"}
+        onClick={() => {
+          // Ein schneller Doppeltipp darf die bestätigte Aktion nicht umkehren.
+          const time = performance.now();
+          if (time - lastTap.current < 750) return;
+          lastTap.current = time;
+          send(on ? "turn_off" : "turn_on");
+        }}>
+        {pending ? "Schaltet …" : on ? "Ausschalten" : "Einschalten"}
+      </button>
+      {error && <small role="alert">Keine Bestätigung. Bitte an der Steckdose prüfen.</small>}
+    </section> : launch}
     {open && createPortal(<dialog className="sv" ref={panel} aria-label="Rancilio Silvia"
       onCancel={ev=>{ev.preventDefault();setOpen(false);}}
       onClick={ev=>{ev.stopPropagation();if(ev.target===panel.current)setOpen(false);}}

@@ -7,6 +7,30 @@ button.sv-launch {display:flex; align-items:center; gap:10px; white-space:nowrap
 button.sv-launch.sv-on {background:#f4c25b}
 .sv-launch span {font-size:14px; opacity:.85; margin-left:auto}
 .m button.sv-launch {width:100%;margin-bottom:14px; padding:15px 20px;box-shadow:var(--glass-shadow)}
+.m .sv-quick {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  background:var(--panel); border-radius:20px; box-shadow:var(--glass-shadow); padding:5px;
+}
+.m .sv-quick button.sv-launch {
+  background:transparent; color:var(--text); box-shadow:none; margin:0;
+  padding:0 10px; display:grid; grid-template-columns:auto 1fr;
+  gap:0 10px; line-height:1.25; align-content:center;
+}
+.sv-quick svg {grid-row:span 2}
+.sv-quick .sv-remaining {grid-column:2;font-weight:800;white-space:normal}
+.sv-quick .sv-on svg {color:var(--go)}
+.sv-quick .sv-launch span {margin:0;font-size:13px;font-variant-numeric:tabular-nums}
+.m .sv-power-toggle {
+  border-radius:16px; min-height:46px; padding:0 14px; text-align:center;
+  background:var(--badge);color:var(--badge-text);font-size:15px;font-weight:800;
+}
+.m .sv-on + .sv-power-toggle {background:var(--hero);color:var(--hero-ink)}
+.sv-quick small {grid-column:1/-1;color:var(--late);padding:4px 10px}
+@media(max-width:350px){
+  .sv-quick svg {display:none}
+  .m .sv-quick button.sv-launch {grid-template-columns:1fr}
+  .sv-quick .sv-remaining {grid-column:1}
+}
 .k-root button.sv-launch {margin-left:auto; padding:7px 12px}
 .k-root .k-foot-info {overflow:auto}
 .k-root .k-tabs {flex:none}

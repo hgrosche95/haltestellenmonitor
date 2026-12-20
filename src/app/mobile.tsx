@@ -168,6 +168,7 @@ function StartTab({ vm, home, go }: { vm: ViewModel; home: SmartHome | null; go:
         )}
       </header>
 
+      <Silvia quick />
       {hero && (
         <button type="button" className={`m-hero ${hero.d.state}`} onClick={() => go("travel")}>
           <span className="m-hero-top">
