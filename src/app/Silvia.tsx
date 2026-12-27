@@ -82,7 +82,44 @@ function Espresso() {
   </section>;
 }
 
-export function Silvia({ quick = false }: { quick?: boolean }) {
+const windowSeconds = 30;
+
+function readLog(raw?:string) {
+  const [,heats,pumps,events] = (raw??"").split("|");
+  const points = (events??"").split(",").filter(v=>/^\d{10}[himpx]$/.test(v))
+    .map(v=>({time:Number(v.slice(0,-1))*1000,kind:v.slice(-1)}));
+  return {heats,pumps,points};
+}
+
+function Trend({log,now}:{log:ReturnType<typeof readLog>;now:number}) {
+  const lastPump = log.points.map(p=>p.kind).lastIndexOf("p");
+  const end = log.points[lastPump+1];
+  const duration = lastPump>=0 && end && end.kind!=="x" ? (end.time-log.points[lastPump].time)/1000 : 0;
+  const pos=(t:number)=>Math.max(0,Math.min(360,360+(t-now)/5000));
+  const time=(t:number)=>new Date(t).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+  return <section className="sv-time sv-trend">
+    <b>Heizverlauf · 30 Min.</b>
+    {log.points.length ? <>
+      <svg viewBox="0 0 360 112" role="img" aria-label="Erkannte Heizphasen und Pumpensignale in den letzten 30 Minuten">
+        <path stroke="#dfd5c9" d="M0 22H360M0 54H360M0 86H360"/>
+        {log.points.map(({time:t,kind},i)=>{
+          const end=log.points[i+1]?.time??now;
+          if(pos(end)<=0 || t>now || !["h","p"].includes(kind))return null;
+          const heat=kind==="h";
+          return <rect key={i} x={pos(t)} y={heat?18:60} width={Math.max(2,pos(end)-pos(t))} height={heat?68:26} rx="2" fill={heat?"#c37724":"#7859ad"}/>;
+        })}
+        {[0,1,2,3].map(i=><text key={i} fontSize="13" fill="#624f42" x={120*i} y="107" textAnchor={i===0?"start":i===3?"end":"middle"}>{time(now-(3-i)*600000)}</text>)}
+      </svg>
+      <small><b style={{color:"#985110"}}>■ Heizung</b>　<b style={{color:"#624299"}}>■ Pumpe</b></small>
+      {duration>0 && duration<=120 && <p>Letztes Pumpensignal · ca. {duration} s</p>}
+      <details><summary>Tagesstatistik</summary>
+        {log.heats} Heizphasen · {log.pumps} Pumpenstarts
+        <br/><small>Inklusive möglicher Leerbezüge</small>
+      </details>
+    </> : <p>Warte auf Verlaufsdaten</p>}
+  </section>;
+}
+export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: {now:number;free:boolean;ringing:boolean} }) {
   const ha = useHomeAssistant();
   const e = ha?.state.entities;
   const state = e?.[plug]?.s;
@@ -104,6 +141,51 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDialogElement>(null);
   const showTimer = quick && on && active && Number.isFinite(finish);
+  const log = readLog(e?.["sensor.silvia_verlauf"]?.s);
+  const event = log.points[log.points.length-1];
+  const pump = on && w>=30 && w<=80 && event?.kind==="p" && event.time>=since && event.time<=now+2000 ? event.time : 0;
+  const [manual,setManual] = useState(0);
+  const [ignored,setIgnored] = useState(0);
+  const [stopped,setStopped] = useState<number|null>(null);
+  const shot = manual || (pump>ignored && now-pump<120000 ? pump : 0);
+  const [tick,setTick] = useState(Date.now);
+  useEffect(()=>{
+    if(!open || !shot)return;
+    const sync=()=>setTick(Date.now());
+    sync();
+    const id=setInterval(sync,200);
+    return ()=>clearInterval(id);
+  },[open,shot]);
+  useEffect(()=>{if(!open || !online || !on){setManual(0);setStopped(null);}},[open,online,on]);
+  const elapsed = Math.max(0,Math.floor((tick-shot)/1000));
+  function tapShot(){
+    if(shot){
+      setStopped(Math.max(0,Math.floor((Date.now()-shot)/1000)));
+      setIgnored(Date.now());
+      setManual(0);
+    }else{
+      const t=Date.now();
+      setTick(t);setManual(t);setStopped(null);
+    }
+  }
+  const seen=useRef(0);
+  const kitchenNow = kitchen?.now??0;
+  const eligible = kitchen && kitchen.free && on && since>0 && kitchenNow>=since+warmupMs;
+  useEffect(()=>{
+    if(!eligible || open || document.hidden || document.querySelector("dialog[open]"))return;
+    if(seen.current===since)return;
+    try{if(localStorage.getItem("silvia:shown")===String(since))return;}catch{}
+    seen.current=since;
+    setNow(Date.now());setOpen(true);
+  },[eligible,open,since,kitchenNow]);
+
+  useEffect(()=>{
+    if(open && kitchen && since>0 && on){
+      seen.current=since;
+      try{localStorage.setItem("silvia:shown",String(since));}catch{}
+    }
+    if(kitchen?.ringing)setOpen(false);
+  },[open,kitchen?.ringing,since,on,!!kitchen]);
   const warmup = on && since > 0 && since <= now;
   const [wait, setWait] = useState(60);
   useEffect(() => {
@@ -115,25 +197,25 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
   const cycle = Number(e?.["sensor.silvia_heizzyklus"]?.s) * 1000;
   const age = Math.floor((now-cycle)/1000);
   const valid = cycle >= since + warmupMs && age >= 0 && w >= 0 && w < 10;
-  const windowOpen = valid && age >= wait && age < wait + 15;
-  const timing = valid && age < wait + 15;
+  const windowOpen = valid && age >= wait && age < wait + windowSeconds;
+  const timing = valid && age < wait + windowSeconds;
   const cycleText = !Number.isFinite(cycle) || !Number.isFinite(w) ? "Zyklusdaten fehlen" :
     w >= 800 ? "Heizt · Zyklus läuft" :
     !valid ? "Warte auf kurzen Heizzyklus" :
     age < wait ? "Bezugsfenster in " + (wait-age) + " s" :
-    windowOpen ? "Bezugsfenster · noch " + (wait+15-age) + " s" :
+    windowOpen ? "Bezugsfenster · noch " + (wait+windowSeconds-age) + " s" :
     "Fenster vorbei · nächster Zyklus folgt";
   const left = Math.max(0, since + warmupMs - now);
   const earlyStop = active && automation && finish < since + warmupMs;
-  const progress = warmup && (
+  const progress = pump && shot ? <div className="sv-warm">Pumpe · ca. {clock(Math.max(0,(now-shot)/1000))}</div> : warmup && (
     <div className="sv-warm">
       <b>{left === 0 ? "Vorwärmzeit erreicht" : left < 60_000 ? "Noch unter 1 Min." :
         "Bereit in ca. " + Math.ceil(left / 60_000) + " Min."}</b>
       {left > 0 ? <progress aria-label="Geschätzte Vorwärmzeit" max={warmupMs} value={warmupMs - left} /> :
         <div className={"sv-cycle"+(windowOpen?" ready":"")}>
           <b>{cycleText}</b>
-          {timing && <progress aria-label="Geschätztes Bezugsfenster" max={windowOpen?15:wait}
-            value={windowOpen?wait+15-age:age} />}
+          {timing && <progress aria-label="Geschätztes Bezugsfenster" max={windowOpen?windowSeconds:wait}
+            value={windowOpen?wait+windowSeconds-age:age} />}
           {timing && <small>Schätzung · nur im Brühmodus</small>}
         </div>}
       {earlyStop && left > 0 && <em>Timer schaltet vorher aus</em>}
@@ -143,7 +225,7 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
     if (!open && !(quick && on)) return;
     setNow(Date.now());
     const sync = () => setNow(Date.now());
-    const id = setInterval(sync, 1000);
+    const id = setInterval(sync, 500);
     document.addEventListener("visibilitychange", sync);
     return () => {
       clearInterval(id);
@@ -213,7 +295,7 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
       </div>}
       {error && <small role="alert">Keine Bestätigung. Bitte an der Steckdose prüfen.</small>}
     </section> : launch}
-    {open && createPortal(<dialog className="sv" ref={panel} aria-label="Rancilio Silvia"
+    {open && createPortal(<dialog className={"sv"+(warmup?" sv-wide":"")} ref={panel} aria-label="Rancilio Silvia"
       onCancel={ev=>{ev.preventDefault();setOpen(false);}}
       onClick={ev=>{ev.stopPropagation();if(ev.target===panel.current)setOpen(false);}}
       onPointerDown={ev=>ev.stopPropagation()} onTouchStart={ev=>ev.stopPropagation()} onTouchEnd={ev=>ev.stopPropagation()}>
@@ -227,11 +309,21 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
               {on?"Ausschalten":confirm?"Abbrechen":"Einschalten"}
             </button>
           </section>
-          {progress}
-          {warmup && <small>20 Min. ab Einschalten · keine Temperaturmessung</small>}
+          {warmup && <>
+          <section className={"sv-guide "+(shot?"brewing":windowOpen?"ready":"")}>
+            <small>{shot ? manual?"Manuelle Stoppuhr":"Pumpe erkannt · geschätzt" : "Nur im Brühmodus · Schätzung"}</small>
+            <h3>{shot?"Bezugszeit":left>0?"Vorwärmen":windowOpen?"Jetzt beziehen":timing?"Noch warten":cycleText}</h3>
+            {(shot || timing || left>0) ? <strong>{clock(shot?elapsed:left>0?Math.ceil(left/1000):windowOpen?wait+windowSeconds-age:wait-age)}</strong> : null}
+            {!shot && <small>{left>0?"bis zur Vorwärmzeit":timing?(windowOpen?"im Bezugsfenster":"bis zum Bezugsfenster"):"20 Min. Vorwärmzeit erreicht"}{valid?" · Heizende vor "+clock(age):""}</small>}
+            <button onClick={tapShot}>{shot?"Uhr stoppen":"Stoppuhr starten"}</button>
+            {earlyStop && left>0 && <small>Timer schaltet vorher aus</small>}
+            {!shot && stopped!==null && <small>Gestoppt bei {clock(stopped)}</small>}
+          </section>
+          <Trend log={log} now={now}/>
+          </>}
           {warmup && <section className="sv-time">
             <b>Heizzyklus-Assistent</b>
-            <p className="sv-note">Wartezeit nach Heizende für das 15-Sekunden-Fenster. Nach Dampfbezug nicht verwenden.</p>
+            <p className="sv-note">Nach 20 Min. Vorwärmen · keine Temperaturmessung. Wartezeit ab Heizende für das 30-Sekunden-Fenster. Nach Dampfbezug nicht verwenden.</p>
             <div>{waits.map(n => <button key={n} aria-pressed={wait===n} onClick={()=>{
               setWait(n);
               try { localStorage.setItem("silvia:wait",String(n)); } catch { /* nur Sitzung */ }
@@ -241,7 +333,7 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
             Nur vor Ort und beaufsichtigt einschalten. Wasserstand und Schalter geprüft?
             <button disabled={!!pending} onClick={()=>send("turn_on")}>Jetzt einschalten</button>
           </section>}
-          <small>{on && w >= 800 ? "Heizung aktiv · " : ""}Wattwerte können verzögert sein.</small>
+          {!warmup && <small>Wattwerte können verzögert sein.</small>}
           {on && <section className="sv-time">
             <b>Automatisch ausschalten</b>
             {active || countdown?.s==="paused" ?
@@ -255,8 +347,8 @@ export function Silvia({ quick = false }: { quick?: boolean }) {
         {pending && <small role="status">Warte auf Bestätigung …</small>}
         {error && <p role="alert">Keine Bestätigung. Bitte an der Steckdose prüfen.</p>}
         {ha && <WeekPlan ha={ha}/>}
-        <Espresso/>
-        <small>Die Stoppuhr endet beim Schließen. Der Abschalttimer läuft in Home Assistant weiter.</small>
+        {!warmup && <Espresso/>}
+        <small>Auch Leerbezüge können die Uhr starten. Gleichzeitiges Heizen kann die Pumpe verdecken. Die manuelle Uhr endet beim Schließen. Der Abschalttimer läuft in Home Assistant weiter.</small>
       </div>
     </dialog>,document.body)}
   </>;
