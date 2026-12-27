@@ -1,4 +1,5 @@
 "use client";
+import { Air } from "./Air";
 import { setRoom } from "@/app/heating";
 import { Silvia } from "./Silvia";
 
@@ -170,6 +171,7 @@ function StartTab({ vm, home, go }: { vm: ViewModel; home: SmartHome | null; go:
       </header>
 
       <Silvia quick />
+      <Air phone dark={vm.theme==="dark"} />
       {hero && (
         <button type="button" className={`m-hero ${hero.d.state}`} onClick={() => go("travel")}>
           <span className="m-hero-top">

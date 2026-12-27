@@ -33,7 +33,10 @@ class SmartHomeBridge(private val repo: SmartHomeRepository) {
  * window.HaBridge – Home Assistant im Heimnetz.
  * Zustandsänderungen kommen zusätzlich als Event `homeassistant` (detail = Zustand).
  */
-class HomeAssistantBridge(private val ha: HomeAssistantClient) {
+class HomeAssistantBridge(private val ha: HomeAssistantClient, private val requestHistory: () -> Unit) {
+    @JavascriptInterface
+    fun requestAirHistory() = requestHistory()
+
     @JavascriptInterface
     fun getState(): String = ha.state.value.toJson()
 

@@ -27,6 +27,7 @@ export interface HaState {
 }
 
 interface HaBridge {
+  requestAirHistory?(): void;
   getState(): string;
   callService(domain: string, service: string, data: string): void;
 }
@@ -53,6 +54,10 @@ function installMock(offline = false) {
       "climate.smart_radiator_thermostat_x_3": { s:"off",a:{temperature:19,current_temperature:17.6} },
       "climate.smart_radiator_thermostat_x_4": { s:"heat",a:{temperature:22.5,current_temperature:26.8} },
       "input_text.wohnzimmer_regelwert": {s:"21.0:22.5",a:{}},
+      "sensor.alpstuga_air_quality_monitor_kohlendioxid": {s:"523",a:{}},
+      "sensor.alpstuga_air_quality_monitor_pm25": {s:"7",a:{}},
+      "sensor.alpstuga_air_quality_monitor_luftqualitat": {s:"good",a:{}},
+      "switch.alpstuga_air_quality_monitor_display": {s:"on",a:{}},
       "sensor.alpstuga_air_quality_monitor_temperatur": {s:"20.1",a:{}},
       "sensor.alpstuga_air_quality_monitor_luftfeuchtigkeit": {s:"48.9",a:{}},
       "sensor.buro_timmerflotte_6_temperatur": {s:"20.4",a:{}},
@@ -83,6 +88,13 @@ function installMock(offline = false) {
   };
   window.HaBridge = {
     getState: () => JSON.stringify(state),
+    requestAirHistory() {
+      const end=Date.now();
+      const points=(values:number[])=>values.map((v,i)=>[end-(values.length-1-i)*3600000,v]);
+      const co2=points([580,640,788,980,1100,850,675,590,570,548,490,470,510,550,750,610,585,552,670,780,870,915,755,610,523]);
+      const pm=points([7,6,9,12,24,17,9,8,7,5,4,6,8,7,12,10,7,6,8,13,16,10,9,8,7]);
+      window.dispatchEvent(new CustomEvent("airhistory",{detail:{co2,pm,end}}));
+    },
     callService: (_domain, service, json) => {
       const d = JSON.parse(json) as { entity_id: string; brightness_pct?: number; volume_level?: number };
       const id = d.entity_id;

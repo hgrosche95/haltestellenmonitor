@@ -1,6 +1,7 @@
 package de.hgrosche.haltestellenmonitor
 
 import android.util.Log
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -53,6 +55,43 @@ class HomeAssistantClient(private val baseUrl: String, private val token: String
         .pingInterval(30, TimeUnit.SECONDS) // erkennt tote Verbindungen
         .build()
     private val nextId = AtomicInteger(1)
+    private val historyHttp = http.newBuilder()
+        .callTimeout(15, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .build()
+
+    // Only the two ALPSTUGA series may cross the bridge. No arbitrary URLs or raw attributes.
+    suspend fun airHistory(): String = withContext(Dispatchers.IO) {
+        check(configured)
+        val keys = mapOf(
+            "sensor.alpstuga_air_quality_monitor_kohlendioxid" to "co2",
+            "sensor.alpstuga_air_quality_monitor_pm25" to "pm",
+        )
+        val end = Instant.now()
+        val start = end.minusSeconds(86400)
+        val request = Request.Builder()
+            .url(baseUrl.trimEnd('/') + "/api/history/period/$start?end_time=$end" +
+                "&filter_entity_id=" + keys.keys.joinToString(",") + "&minimal_response&no_attributes")
+            .header("Authorization", "Bearer $token").build()
+        val groups = historyHttp.newCall(request).execute().use {
+            check(it.isSuccessful)
+            JSONArray(checkNotNull(it.body).string())
+        }
+        val result = JSONObject().put("end", end.toEpochMilli())
+        for (i in 0 until groups.length()) {
+            val rows = groups.optJSONArray(i) ?: continue
+            val key = keys[rows.optJSONObject(0)?.optString("entity_id")] ?: continue
+            val values = JSONArray()
+            for (j in 0 until rows.length()) {
+                val row = rows.getJSONObject(j)
+                val time = Instant.parse(row.getString("last_changed")).toEpochMilli()
+                val value = row.optString("state").toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 }
+                values.put(JSONArray().put(time).put(value ?: JSONObject.NULL))
+            }
+            result.put(key, values)
+        }
+        result.toString()
+    }
     private val entities = LinkedHashMap<String, JSONObject>()
     private var socket: WebSocket? = null
     private var retryJob: Job? = null

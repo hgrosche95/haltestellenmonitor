@@ -9,6 +9,7 @@ import "./designs.css";
 import "./wohnraum.css";
 import "./mobile.css";
 import "./silvia.css";
+import "./air.css";
 
 export const metadata: Metadata = {
   title: "Haltestellenmonitor",

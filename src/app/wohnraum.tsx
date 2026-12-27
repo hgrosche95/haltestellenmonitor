@@ -1,4 +1,5 @@
 "use client";
+import { Air } from "./Air";
 import { setRoom } from "@/app/heating";
 import { Silvia } from "./Silvia";
 
@@ -571,6 +572,7 @@ function HomePage({
         {home && statusNote(home)}
         <div className="w-plan-wrap">
           <FloorPlan
+            dark={vm.theme==="dark"}
             rooms={rooms}
             lights={lights}
             onRoom={(name) => setOpenRoom(name)}
@@ -936,12 +938,14 @@ const WINDOWS = [
 const at = (x: number, y: number): React.CSSProperties => ({ left: `${((x - VX) / VW) * 100}%`, top: `${((y - VY) / VH) * 100}%` });
 
 function FloorPlan({
+  dark,
   rooms,
   lights,
   onRoom,
   onToggle,
   onLong,
 }: {
+  dark: boolean;
   rooms: ClimateRoom[];
   lights: SmartDevice[];
   onRoom: (zone: string) => void;
@@ -1076,7 +1080,7 @@ function FloorPlan({
       <span className="w-place" style={at(1100, 80)}>
         Balkon
       </span>
-      <SolarTile style={at(512, 200)} />
+      <div className="air-stack"><SolarTile /><Air dark={dark} /></div>
 
       {placed.map(({ d, x, y, icon }) => (
         <Lamp key={d.id} d={d} icon={icon} style={at(x, y)} onToggle={() => onToggle(d)} onLong={() => onLong(d)} />
@@ -1102,7 +1106,7 @@ function FloorPlan({
 }
 
 /** Solar im Grundriss: Leistung jetzt und Ertrag heute aus Home Assistant */
-function SolarTile({ style }: { style: React.CSSProperties }) {
+function SolarTile() {
   const ha = useHomeAssistant();
   const num = (id: string) => {
     const v = id ? Number(ha?.state.entities[id]?.s) : NaN;
@@ -1112,7 +1116,7 @@ function SolarTile({ style }: { style: React.CSSProperties }) {
   const today = num(SOLAR.todayEntity);
   const live = power !== null || today !== null;
   return (
-    <div className={`w-solar${power ? " on" : ""}`} style={style}>
+    <div className={`w-solar${power ? " on" : ""}`}>
       <span className="w-solar-head">
         <SunIcon /> Solar
       </span>
