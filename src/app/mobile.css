@@ -835,3 +835,5 @@
   background: var(--late) !important;
   color: #fff !important;
 }
+
+.m-room-temp small {display:block;text-align:right;font-size:12px;letter-spacing:0;font-weight:600}

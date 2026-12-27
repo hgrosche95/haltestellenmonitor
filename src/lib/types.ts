@@ -78,7 +78,10 @@ export interface CalendarResponse {
 }
 
 export interface ClimateRoom {
-  /** tado-Raum-ID (für Steuerung) */
+  entity?: string;
+  source?: "IKEA" | "tado";
+  correction?: string;
+  /** Cloud-ID oder negativer lokaler Schlüssel */
   id?: number;
   name: string;
   /** true = manuell übersteuert (nicht im Zeitplan) */

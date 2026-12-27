@@ -1,4 +1,5 @@
 "use client";
+import { setRoom, useHeating } from "@/app/heating";
 import { Silvia } from "../Silvia";
 
 /**
@@ -10,7 +11,7 @@ import { Silvia } from "../Silvia";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HERO } from "@/config";
-import type { ClimateResponse, ClimateRoom, DeparturesResponse } from "@/lib/types";
+import type { ClimateRoom, DeparturesResponse } from "@/lib/types";
 import type { Recipe } from "@/lib/recipes";
 import { findDurations } from "@/lib/durations";
 import { LeaveButton, LightSheet, XIcon, useLongPress, usePendingAction, useSmartHome, type SmartDevice, type SmartHome } from "../smarthome";
@@ -613,23 +614,7 @@ function Trams({ data, now }: { data: DeparturesResponse | null; now: number }) 
 }
 
 /* Heizung: Soll-Temperatur je Raum in 0,5°-Schritten (Befehl geht erst nach kurzer Pause raus, spart tado-Anfragen) */
-function useClimate() {
-  const [data, setData] = useState<ClimateResponse | null>(null);
-  const load = useCallback(() => {
-    fetch("/api/climate", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && setData(d))
-      .catch(() => {});
-  }, []);
-  useEffect(() => {
-    load();
-    const id = setInterval(load, 5 * 60_000);
-    return () => clearInterval(id);
-  }, [load]);
-  return { data, load };
-}
-
-function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
+function Heating({ climate }: { climate: ReturnType<typeof useHeating> }) {
   const [pending, setPending] = useState<Record<number, number | null>>({});
   const [error, setError] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -637,10 +622,9 @@ function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
   const rooms = climate.data?.rooms ?? [];
   if (!climate.data?.configured || !rooms.length) return null;
 
-  const send = (r: ClimateRoom, body: object) =>
-    fetch("/api/climate/room", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: r.id, ...body }) })
-      .then((res) => {
-        if (!res.ok) throw new Error();
+  const send = (r: ClimateRoom, body: {action:string;temperature?:number}) =>
+    setRoom(r,body)
+      .then(() => {
         setError(false);
       })
       .catch(() => setError(true))
@@ -649,7 +633,7 @@ function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
           const { [r.id!]: _, ...rest } = p;
           return rest;
         });
-        climate.load();
+        climate.reload();
       });
 
   const change = (r: ClimateRoom, delta: number) => {
@@ -670,20 +654,20 @@ function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
     <div className="k-heat">
       <div className="k-card-head">
         <b>Heizung</b>
-        <span className="k-muted">{climate.data.presence === "AWAY" ? "Abwesend" : "Zuhause"}</span>
+        <span className="k-muted">{rooms[0]?.entity ? "Lokal" : climate.data.presence === "AWAY" ? "Abwesend" : "Zuhause"}</span>
       </div>
       {sorted.map((r) => {
         const target = r.id !== undefined && pending[r.id] !== undefined ? pending[r.id] : r.target ?? null;
         return (
           <div key={r.name} className={`k-heat-row${r.heatingPower > 0 ? " on" : ""}${/küche/i.test(r.name) ? " here" : ""}`}>
             <span className="k-heat-name">
-              <button className="k-heat-open" onClick={() => setOpen(r.name)} aria-label={`${r.name} einstellen`}>
+              <button className="k-heat-open" disabled={r.id===undefined} onClick={() => setOpen(r.name)} aria-label={`${r.name} einstellen`}>
                 {r.name}
               </button>
               {r.manual && pending[r.id!] === undefined ? (
                 <small className="k-heat-manual">{r.heatingPower > 0 ? "heizt · " : ""}manuell</small>
               ) : (
-                <small>{r.note ?? (r.heatingPower > 0 ? "heizt" : target === null ? "aus" : "Zeitplan")}</small>
+                <small>{r.note ?? (r.heatingPower > 0 ? "heizt" : target === null ? "aus" : r.entity ? "Lokal" : "Zeitplan")}</small>
               )}
             </span>
             <span className="k-heat-temp">{Number.isFinite(r.temperature) ? `${r.temperature.toFixed(1).replace(".", ",")}°` : "–"}</span>
@@ -692,16 +676,16 @@ function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
             </button>
             <button
               className={`k-heat-target${r.id !== undefined && pending[r.id] !== undefined ? " pending" : ""}`}
-              onClick={() => setOpen(r.name)}
+              disabled={r.id===undefined} onClick={() => setOpen(r.name)}
               aria-label={`${r.name}: Soll ${target === null ? "aus" : `${target} Grad`}, einstellen`}
             >
               {target === null ? "aus" : `${String(target).replace(".", ",")}°`}
             </button>
-            <button onClick={() => change(r, 0.5)}>+</button>
+            <button disabled={r.id===undefined} onClick={() => change(r, 0.5)}>+</button>
           </div>
         );
       })}
-      {error && <div className="k-error">tado nicht erreichbar</div>}
+      {error && <div className="k-error">Heizung nicht erreichbar</div>}
       {(() => {
         const room = open ? rooms.find((x) => x.name === open) : undefined;
         // über allen Spalten zeigen (die Spalten bilden eigene Ebenen)
@@ -712,7 +696,7 @@ function Heating({ climate }: { climate: ReturnType<typeof useClimate> }) {
             onClose={() => setOpen(null)}
             onDone={() => {
               setOpen(null);
-              climate.load();
+              climate.reload();
             }}
           />,
           host,
@@ -814,7 +798,7 @@ function KitchenClient() {
   const [view, setView] = useState<{ kind: "list" } | { kind: "new" } | { kind: "recipe"; r: Recipe }>({ kind: "list" });
   const departures = useNext701();
   const dish = useDish();
-  const climate = useClimate();
+  const climate = useHeating();
   const home = useSmartHome();
 
   useEffect(() => {
