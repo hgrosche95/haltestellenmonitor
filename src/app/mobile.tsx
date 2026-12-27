@@ -213,7 +213,7 @@ function StartTab({ vm, home, go }: { vm: ViewModel; home: SmartHome | null; go:
           </div>
           {lights.length > 0 && (
             <div className="m-tiles">
-              {lights.slice(0, 4).map((d) => (
+              {lights.map((d) => (
                 <LampTile key={d.id} d={d} home={home} />
               ))}
             </div>
