@@ -88,3 +88,31 @@ button.sv-launch.sv-on {background:#f4c25b}
   .sv-body button {font-size:14px;padding:8px}
   .sv-time div {gap:4px}
 }
+
+.sv-wide .sv-body {grid-template-columns:minmax(0,1fr)}
+.sv-wide .sv-body header {grid-row:1}
+.sv-guide {background:#7c431b;color:#fff8ee;display:grid;gap:8px;justify-items:center;text-align:center;align-content:center}
+.sv-guide.ready {background:#194f40}
+.sv-guide.brewing {background:#252f42}
+.sv-guide h3 {margin:0;font-size:24px;line-height:1.15}
+.sv-guide strong {font-size:64px;letter-spacing:-.04em;line-height:1.1}
+.sv-guide button {background:#ffe0a2;width:100%;margin-top:5px}
+.sv-guide small {opacity:1}
+.sv-trend svg {display:block;width:100%;margin:8px 0}
+.sv-trend summary {padding:12px 0;cursor:pointer}
+.sv-trend details {margin-top:8px;border-top:1px solid #dfd5c9}
+.sv-wide .sv-power {padding:8px 14px}
+.sv-wide .sv-power strong {font-size:22px}
+.sv-wide .sv-guide {grid-row:2}
+.sv-wide .sv-trend {grid-row:3}
+@media(min-width:730px){
+ .sv-wide {width:min(96vw,1000px);max-height:96vh}
+ .sv-wide .sv-body {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px}
+ .sv-wide .sv-body header {grid-column:1/-1}
+ .sv-wide .sv-guide {grid-column:1;grid-row:2/4;min-height:320px}
+ .sv-wide .sv-trend {grid-column:2;grid-row:2}
+ .sv-wide .sv-power {grid-column:2;grid-row:3}
+ .sv-guide strong {font-size:clamp(76px,10vw,110px)}
+ .sv-guide h3 {font-size:34px}
+ .sv-wide .sv-body>small {grid-column:1/-1}
+}

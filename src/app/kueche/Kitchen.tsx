@@ -953,7 +953,7 @@ function KitchenClient() {
             </span>
           ))}
         </span>
-        <Silvia />
+        <Silvia kitchen={{now, ringing, free: page === "cook" && view.kind === "list" && running.length === 0 && now - touched > 30000}} />
         <nav className="k-tabs">
           <button className={page === "cook" ? "on" : ""} onClick={() => setPage("cook")}>
             Kochen
