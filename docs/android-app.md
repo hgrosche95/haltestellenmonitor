@@ -158,3 +158,9 @@ Fehlt die IKEA-Temperatur, zeigt die App die Temperatur und Feuchte des Heizkör
 „Zeitplan“ verwendet die tado-Cloud. Der Einzelraum muss dort unter gleichem Namen verfügbar sein. Ohne aktive HaBridge bleibt die bisherige Cloud-Steuerung verfügbar, soweit tado die Räume liefert. Die Matter-Thermostate melden derzeit keine Heizleistung, Fenstererkennung oder Zeitplanaktivität. „Aktiv“ bedeutet eingeschalteter Heizmodus.
 
 Test mit `?ha=mock` im Browser. Im Wohnzimmer sind 21 °C als Raumziel und 22,5 °C als korrigierter Thermostatwert hinterlegt.
+
+## Raumluft im Wohnzimmer
+
+Bei vorhandenen ALPSTUGA-Entitäten erscheint die Karte auf dem Handy und im Grundriss. Der Display-Schalter schaltet nur die Anzeige am Sensor. Für die Farben gilt die vom Gerät gemeldete Luftqualität. Ab 1.000 ppm CO₂ erscheint zusätzlich ein Lüftungshinweis, über 2.000 ppm eine rote Warnung ([UBA-Leitwerte](https://www.umweltbundesamt.de/system/files/medien/4031/bilder/dateien/hygienische_leitwerte_0.pdf)).
+
+Die Android-Brücke stellt mit `requestAirHistory()` eine feste lokale Anfrage an den Home-Assistant-Recorder. Sie liefert das Ereignis `airhistory` mit dem Ende des Zeitfensters und den Messreihen für CO₂ und PM2,5. Jeder Punkt enthält Unixzeit in Millisekunden und Messwert oder null. Bei geöffneter Ansicht werden die Daten minütlich aktualisiert. Nicht verfügbare Zeitabschnitte bleiben leer. Ältere APKs unterstützen nur die aktuellen Werte. Die mock-Ansicht verwendet Beispieldaten.

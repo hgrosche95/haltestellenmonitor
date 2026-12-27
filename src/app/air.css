@@ -1,0 +1,111 @@
+
+button.air-card,button.air-card *,.air-detail,.air-detail *{box-sizing:border-box;font-family:"Manrope Variable",Arial,sans-serif;font-variant-numeric:tabular-nums}
+button.air-card{background:#edf5ebed;border:1px solid #ffffffcf;box-shadow:0 6px 16px #55361612,inset 0 1px #fff;color:#1c483c;display:flex;cursor:pointer;line-height:1.28;text-align:left;align-items:center;font-size:16px;gap:12px}
+button.air-card .ac{display:flex;align-items:center;gap:7px;font-size:17px;font-weight:800}
+button.air-card .dot,.air-detail .dot{display:inline-block;width:8px;height:8px;border-radius:20px;background:#26805d;vertical-align:middle;margin-right:6px}
+button.air-card.wall{width:100%;border-radius:20px;align-items:stretch;flex-direction:column;padding:14px;gap:9px}
+button.air-card .arrow{font-size:23px;margin-left:auto;line-height:1;color:#356856}
+button.air-card .numbers{display:flex;justify-content:space-between;font-size:14px;font-weight:600;align-items:baseline}
+button.air-card .numbers b{font-size:16px}
+button.air-card .numbers small{font-size:12px}
+button.air-card .good{font-size:14px;font-weight:750}
+button.air-card.phone{border-radius:19px;width:100%;padding:13px 15px;margin-bottom:0}
+button.air-card.phone .good{margin-left:5px}
+button.air-card .phonevals{font-size:13px;margin-top:3px;font-weight:600}
+button.air-card.phone .symbol{border-radius:50%;background:#cfe8d8;width:42px;height:42px;display:grid;place-items:center}
+
+.air-detail{width:min(780px,96vw);padding:0;background:linear-gradient(140deg,#fcf8f2,#efe5d8);border-radius:32px;color:#1c2429;box-shadow:0 22px 70px #24140042;line-height:1.35;text-align:left;font-size:16px}
+.air-detail header,.air-detail .split,.air-detail .axes{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.air-detail .eyebrow{font-size:13px;color:#635c54;letter-spacing:1.4px;font-weight:800}
+.air-detail h1{font-size:34px;line-height:1.2;font-weight:800;margin:3px 0 0;letter-spacing:-1.3px}
+.air-detail button{border:0;cursor:pointer;padding:0;background:#e4dace;color:#342e26;border-radius:50%;width:46px;height:46px;font-size:26px}
+.air-detail .airStatus{color:#176247;display:flex;align-items:center;gap:5px;font-weight:800;background:#d8eddf;padding:8px 15px;border-radius:25px;margin-left:auto}
+.air-detail .plots{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.air-detail .plot,.air-detail .tempbox,.air-detail .airScreen{border-radius:20px;background:#ffffffa8;padding:18px;border:1px solid #fff9}
+.air-detail .label{font-weight:750;font-size:16px}
+.air-detail .reading{font-size:40px;font-weight:800;letter-spacing:-1px}
+.air-detail .reading span{font-size:17px;color:#5d645e;letter-spacing:0}
+.air-detail .graph{display:block;width:100%;height:104px;overflow:visible;margin:7px 0}
+.air-detail .axes,.air-detail .hint{color:#6e6459;font-size:13px;font-weight:600}
+.air-detail .topline{margin:24px 0 12px}
+.air-detail .tempbox,.air-detail .airScreen{margin-top:14px;padding:15px 19px}
+.air-detail .tempbox>div{flex:1}
+.air-detail .tempbox>div+div{border-left:1px solid #d5ccbd;padding-left:22px}
+.air-detail .tempbox b{font-size:25px}
+.air-detail .airScreen{font-size:16px;font-weight:750}
+.air-detail .toggle{border-radius:18px;background:#286b52;width:50px;height:30px;display:flex;justify-content:flex-end;align-items:center;padding:3px}
+.air-detail .toggle i{display:block;border-radius:50%;width:24px;height:24px;background:white}
+.air-detail footer{margin-top:14px;text-align:center}
+@media(max-width:600px){
+
+.air-detail{width:100%;max-width:100%;margin:auto 0 0;border-radius:28px 28px 0 0;max-height:99vh;overflow:auto}
+.air-detail h1{font-size:26px}
+.air-detail .eyebrow{font-size:10px}
+.air-detail .airStatus{padding:7px 11px;font-size:14px}
+.air-detail .plots{grid-template-columns:1fr;gap:10px}
+.air-detail .plot{padding:12px 16px}
+.air-detail .reading{font-size:30px}
+.air-detail .reading span{font-size:14px}
+.air-detail .graph{height:55px;margin:2px 0}
+.air-detail .label{font-size:14px}
+.air-detail .topline{margin:17px 0 9px}
+.air-detail .hint,.air-detail .axes{font-size:12px}
+.air-detail .tempbox,.air-detail .airScreen{margin-top:10px;padding:11px 15px}
+.air-detail .tempbox b{font-size:21px}
+.air-detail footer{margin-top:10px}
+}
+.air-body {padding:30px}
+.air-detail {margin:auto;border:0;max-height:96vh;overflow:auto;overscroll-behavior:contain}
+.air-detail::backdrop {background:#29201670;backdrop-filter:blur(7px)}
+.air-detail .toggle[aria-checked=false] {background:#837e76;justify-content:flex-start}
+.air-detail .toggle:disabled {opacity:.55}
+.air-detail .airStatus {white-space:nowrap}
+.air-detail .air-tip {margin:10px 0 0;background:var(--wash);color:var(--tone);border-radius:12px;padding:8px 12px}
+.air-detail header button {flex:none}
+.air-card .ac {flex-wrap:wrap}
+.air-detail .toggle {position:relative}
+.air-detail .toggle::before {content:"";position:absolute;inset:-9px -5px}
+.air-card .air-icon {flex:none;width:27px;height:27px}
+.air-card .phonevals {display:block}
+.air-stack {position:absolute;left:1.2%;top:3%;width:23%;display:grid;gap:calc(var(--u)*.8)}
+.air-stack .w-solar {position:static;width:100%;transform:none}
+.air-stack button.wall {padding:calc(var(--u)*.99);gap:calc(var(--u)*.58);border-radius:calc(var(--u)*1.6)}
+.air-stack button.wall .ac {font-size:calc(var(--u)*1.28);gap:calc(var(--u)*.4)}
+.air-stack .air-card .air-icon {width:calc(var(--u)*1.95);height:calc(var(--u)*1.95)}
+.air-stack button.wall .numbers,.air-stack button.wall .good {font-size:calc(var(--u)*1.09)}
+.air-stack button.wall .numbers b {font-size:calc(var(--u)*1.15)}
+.air-stack button.wall .numbers small {font-size:calc(var(--u)*.9)}
+.air-stack button.wall .arrow {font-size:calc(var(--u)*1.8)}
+.air-card,.air-detail {--tone:#1c523c;--wash:#e6f3e7}
+[data-tone=gray] {--tone:#484848;--wash:#efefef}
+[data-tone=yellow] {--tone:#704606;--wash:#fff2c2}
+[data-tone=orange] {--tone:#873808;--wash:#ffe3c1}
+[data-tone=red] {--tone:#892122;--wash:#ffe0dc}
+button.air-card,.air-detail .airStatus {background:var(--wash);color:var(--tone)}
+button.air-card .dot,.air-detail .dot {background:currentColor}
+button.air-card.phone .symbol {background:#0000000a}
+button.air-card .arrow {color:inherit}
+[data-theme=dark] button.air-card,.air-detail[data-theme=dark] .airStatus {background:var(--tone);color:var(--wash);border-color:#ffffff20}
+.air-detail[data-theme=dark] {background:#241f1b;color:#f5ece1}
+.air-detail[data-theme=dark] :is(.plot,.tempbox,.airScreen) {background:#ffffff0d;border-color:#ffffff14}
+.air-detail[data-theme=dark] :is(.hint,.axes,.eyebrow,.reading span) {color:#d4c7b9}
+.air-detail[data-theme=dark] .graph {filter:brightness(1.7)}
+@media(max-width:600px){
+  .air-detail {margin:auto 0 0}
+  .air-body {padding:19px 16px 21px}
+}
+@media(max-width:360px){
+  button.air-card.phone {padding:12px;gap:6px}
+  button.air-card.phone .symbol {display:none}
+  .air-detail .airStatus {font-size:12px;padding:6px}
+  .air-detail h1 {font-size:21px}
+  .air-detail .split {gap:5px}
+  .air-detail .label {font-size:13px}
+}
+@media(min-width:601px) and (max-height:700px){
+  .air-body {padding:16px 21px}
+  .air-detail .topline {margin:10px 0}
+  .air-detail .graph {height:70px}
+  .air-detail .tempbox,.air-detail .airScreen,.air-detail .plot {padding:10px 14px}
+  .air-detail .airScreen,.air-detail .tempbox,.air-detail footer {margin-top:8px}
+}

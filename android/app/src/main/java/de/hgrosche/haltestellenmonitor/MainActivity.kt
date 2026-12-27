@@ -66,7 +66,7 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(0xFF0F1115.toInt())
             addJavascriptInterface(SmartHomeBridge(smartHome), "HomeBridge")
             addJavascriptInterface(KioskBridge(this@MainActivity), "Kiosk")
-            addJavascriptInterface(HomeAssistantBridge(homeAssistant), "HaBridge")
+            addJavascriptInterface(HomeAssistantBridge(homeAssistant, ::requestAirHistory), "HaBridge")
             webViewClient = MonitorClient()
         }
         setContentView(web)
@@ -116,6 +116,20 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         web.onPause()
         super.onPause()
+    }
+
+    private var historyJob: kotlinx.coroutines.Job? = null
+
+    private fun requestAirHistory() {
+        runOnUiThread {
+            if (isDestroyed || historyJob?.isActive == true) return@runOnUiThread
+            historyJob = lifecycleScope.launch {
+                val data = runCatching { homeAssistant.airHistory() }.getOrNull() ?: "null"
+                if (!isDestroyed && pageReady) web.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('airhistory',{detail:$data}))", null,
+                )
+            }
+        }
     }
 
     override fun onDestroy() {
