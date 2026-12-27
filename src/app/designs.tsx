@@ -1,4 +1,5 @@
 "use client";
+import { setRoom, setAll } from "@/app/heating";
 
 /**
  * Drei alternative Gestaltungen der Anzeige (?design=a | b | c).
@@ -633,18 +634,13 @@ export function ClimateAllButtons({ rooms, onDone, pill = "b-pill" }: { rooms: C
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const allOff = rooms.length > 0 && rooms.every((r) => r.target === undefined);
-  const anyManual = rooms.some((r) => r.manual);
+  const anyManual = rooms.some((r) => r.manual || r.entity);
 
   const send = async (action: "off" | "resume") => {
     setBusy(true);
     setFailed(false);
     try {
-      const res = await fetch("/api/climate/all", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
-      });
-      if (!res.ok) throw new Error();
+      await setAll(rooms,action);
       onDone();
     } catch {
       setFailed(true);
@@ -686,17 +682,11 @@ export function RoomSheet({ room, onClose, onDone }: { room: ClimateRoom; onClos
     return () => clearTimeout(id);
   }, [target, onClose]);
 
-  const send = async (body: object) => {
+  const send = async (body: {action:string;temperature?:number}) => {
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/climate/room", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: room.id, ...body }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error ?? `Fehler ${res.status}`);
+      await setRoom(room,body);
       onDone();
     } catch (e) {
       setError(String((e as Error).message ?? e));
@@ -743,11 +733,11 @@ export function RoomSheet({ room, onClose, onDone }: { room: ClimateRoom; onClos
           <button type="button" disabled={busy} onClick={() => send({ action: "off" })}>
             Aus
           </button>
-          <button type="button" disabled={busy || !room.manual} onClick={() => send({ action: "resume" })}>
+          <button type="button" disabled={busy || (!room.entity && !room.manual)} onClick={() => send({ action: "resume" })}>
             Zeitplan fortsetzen
           </button>
         </div>
-        <div className="b-sheet-note">Gilt bis zum nächsten Zeitblock im tado-Zeitplan.</div>
+        <div className="b-sheet-note">{room.entity ? "Zeitplan über tado · Sollwert lokal" : "Gilt bis zum nächsten Zeitblock im tado-Zeitplan."}</div>
         {error && <div className="b-sheet-error">{error}</div>}
       </div>
     </div>

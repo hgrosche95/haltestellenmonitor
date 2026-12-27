@@ -1,4 +1,5 @@
 "use client";
+import { useHeating } from "@/app/heating";
 
 import { useEffect, useRef, useState } from "react";
 import { isSleepTime, type SLEEP } from "@/config";
@@ -9,7 +10,6 @@ import type {
   DishwasherResponse,
   CalendarEvent,
   CalendarResponse,
-  ClimateResponse,
   Departure,
   DeparturesResponse,
   StopBoard,
@@ -107,7 +107,7 @@ export function Board({ refresh, umbrellaThreshold, extendedTimeout, sleep, mock
   const weather = usePoll<WeatherResponse>("/api/weather", refresh.weather, !asleep);
   const cal = usePoll<CalendarResponse>("/api/calendar", refresh.calendar, !asleep);
   // tado: sparsam abfragen (Limit ~100/Tag ohne Abo) – alle 15 min
-  const climate = usePoll<ClimateResponse>("/api/climate", 15 * 60_000, !asleep && Boolean(design));
+  const climate = useHeating(!asleep && Boolean(design));
   // Spülmaschine: Server cached 2–10 min, hier jede Minute nachsehen ist kostenlos
   const [dwUrl] = useState(() =>
     mock && typeof location !== "undefined" && new URLSearchParams(location.search).get("dw")

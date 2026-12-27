@@ -1,4 +1,5 @@
 "use client";
+import { setRoom } from "@/app/heating";
 import { Silvia } from "./Silvia";
 
 /**
@@ -589,7 +590,7 @@ function HomePage({
               <span>{vm.climate.presence === "AWAY" ? "Abwesend" : vm.climate.presence ? "Zuhause" : ""}</span>
             </div>
             <p>
-              {heating.length ? `${listDe(heating)} ${heating.length > 1 ? "heizen" : "heizt"}.` : "Gerade heizt nichts."}
+              {rooms[0]?.entity ? "Lokal · "+rooms.filter(r=>r.target!==undefined).length+" von "+rooms.length+" aktiv." : heating.length ? `${listDe(heating)} ${heating.length > 1 ? "heizen" : "heizt"}.` : "Gerade heizt nichts."}
               {paused.map((r) => ` ${r.name}: ${r.note}.`).join("")}
             </p>
             <div className="w-heat-actions">
@@ -1064,6 +1065,7 @@ function FloorPlan({
           >
             <span>{z.label}</span>
             {r && <b>{Number.isFinite(r.temperature) ? `${r.temperature.toFixed(1).replace(".", ",")}°` : "–"}</b>}
+            {r?.humidity !== undefined && <span className="w-humidity">{r.humidity} % · {r.source ?? "tado"}</span>}
             {note && <em>{note}</em>}
           </button>
         );
@@ -1228,6 +1230,8 @@ function RoomWindow({
   const [touch, setTouch] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  useEffect(() => { setTarget(room?.target ?? null); }, [room?.target]);
+
   // nach 45 s ohne Bedienung schließen
   useEffect(() => {
     const id = setTimeout(onClose, 45_000);
@@ -1235,21 +1239,17 @@ function RoomWindow({
   }, [touch, onClose]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const send = async (body: object, note: string) => {
+  const send = async (body: {action:string;temperature?:number}, note: string) => {
     if (room?.id === undefined) return;
     setBusy(true);
     setMsg("Sende …");
     try {
-      const res = await fetch("/api/climate/room", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: room.id, ...body }),
-      });
-      if (!res.ok) throw new Error();
+      await setRoom(room,body);
       setMsg(note);
       onClimate();
     } catch {
-      setMsg("tado nicht erreichbar – nochmal versuchen");
+      setTarget(room.target ?? null);
+      setMsg("Heizung nicht erreichbar – nochmal versuchen");
     } finally {
       setBusy(false);
     }
@@ -1300,20 +1300,20 @@ function RoomWindow({
                   <RadiatorIcon /> Heizung
                 </span>
                 <div className="w-rw-dial">
-                  <button type="button" onClick={() => step(-0.5)} disabled={target === null} aria-label="Kälter">
+                  <button type="button" onClick={() => step(-0.5)} disabled={busy || room.id===undefined || target === null} aria-label="Kälter">
                     −
                   </button>
                   <span className="w-rw-target">
                     <small>Soll</small>
                     <b>{target === null ? "aus" : `${fmtC(target)}°`}</b>
                   </span>
-                  <button type="button" onClick={() => step(0.5)} aria-label="Wärmer">
+                  <button type="button" disabled={busy || room.id===undefined} onClick={() => step(0.5)} aria-label="Wärmer">
                     +
                   </button>
                 </div>
                 <span className="w-rw-note">
                   {msg ||
-                    (room.manual ? "manuell eingestellt – bis zum nächsten Zeitblock" : target === null ? "Heizung ist aus – mit + wieder einschalten" : room.heatingPower > 0 ? `heizt gerade (${room.heatingPower} %)` : "nach Zeitplan")}
+                    (room.manual ? "manuell eingestellt – bis zum nächsten Zeitblock" : target === null ? "Heizung ist aus – mit + wieder einschalten" : room.heatingPower > 0 ? `heizt gerade (${room.heatingPower} %)` : room.entity ? "Lokal · Zeitplan über tado" : "nach Zeitplan")}
                 </span>
                 <div className="w-rw-pair">
                   <button
@@ -1329,7 +1329,7 @@ function RoomWindow({
                   </button>
                   <button
                     type="button"
-                    disabled={busy || !room.manual}
+                    disabled={busy || room.id===undefined || (!room.entity && !room.manual)}
                     onClick={() => {
                       clearTimeout(timer.current);
                       send({ action: "resume" }, "Zeitplan läuft wieder");

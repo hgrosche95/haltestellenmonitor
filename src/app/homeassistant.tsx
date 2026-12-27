@@ -48,6 +48,18 @@ function installMock(offline = false) {
       "switch.kuche_kaffeemaschine_silvia": { s: "on", a: {} },
       "sensor.kuche_kaffeemaschine_silvia_leistung": { s: "1062", a: {} },
       "sensor.silvia_einschaltzeit": { s: String(Date.now()/1000 - 1650), a: {} },
+      "climate.smart_radiator_thermostat_x": { s:"heat",a:{temperature:20,current_temperature:22.4} },
+      "climate.smart_radiator_thermostat_x_2": { s:"heat",a:{temperature:20,current_temperature:19.8} },
+      "climate.smart_radiator_thermostat_x_3": { s:"off",a:{temperature:19,current_temperature:17.6} },
+      "climate.smart_radiator_thermostat_x_4": { s:"heat",a:{temperature:22.5,current_temperature:26.8} },
+      "input_text.wohnzimmer_regelwert": {s:"21.0:22.5",a:{}},
+      "sensor.alpstuga_air_quality_monitor_temperatur": {s:"20.1",a:{}},
+      "sensor.alpstuga_air_quality_monitor_luftfeuchtigkeit": {s:"48.9",a:{}},
+      "sensor.buro_timmerflotte_6_temperatur": {s:"20.4",a:{}},
+      "sensor.buro_timmerflotte_6_luftfeuchtigkeit": {s:"51.4",a:{}},
+      "sensor.schlafzimmer_timmerflotte_4_temperatur": {s:"18.1",a:{}},
+      "sensor.schlafzimmer_timmerflotte_4_luftfeuchtigkeit": {s:"62.7",a:{}},
+      "sensor.smart_radiator_thermostat_x_luftfeuchtigkeit_2": {s:"50.1",a:{}},
       "sensor.silvia_heizzyklus": { s: "0", a: {} },
       "input_boolean.silvia_wochenplan": { s: "off", a: {} },
       "input_datetime.silvia_zielzeit": { s: "08:00:00", a: {} },
@@ -74,6 +86,11 @@ function installMock(offline = false) {
     callService: (_domain, service, json) => {
       const d = JSON.parse(json) as { entity_id: string; brightness_pct?: number; volume_level?: number };
       const id = d.entity_id;
+      if (_domain === "climate") {
+        const { hvac_mode, temperature } = JSON.parse(json);
+        return set(id,hvac_mode,temperature===undefined ? {} : { temperature });
+      }
+      if (_domain === "input_text") return set(id, JSON.parse(json).value);
       if (id === "input_datetime.silvia_zielzeit") return set(id, JSON.parse(json).time);
       if (id === "timer.silvia_abschaltung") {
         if (service === "start") set(id, "active", { finishes_at: new Date(Date.now()+Number(JSON.parse(json).duration)*1000).toISOString() });

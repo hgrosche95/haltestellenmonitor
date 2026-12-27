@@ -1,4 +1,5 @@
 "use client";
+import { setRoom } from "@/app/heating";
 import { Silvia } from "./Silvia";
 
 /**
@@ -455,6 +456,7 @@ function RoomRow({
   const chips: { k: string; text: string }[] = [];
   if (climate?.note && /fenster/i.test(climate.note)) chips.push({ k: "cool", text: "Fenster offen" });
   else if (climate && climate.heatingPower > 0) chips.push({ k: "heat", text: climate.target ? `heizt auf ${fmtC(climate.target)}°` : "heizt" });
+  if (climate?.entity && climate.target!==undefined) chips.push({k:"heat",text:"Soll "+fmtC(climate.target)+"°"});
   if (on) chips.push({ k: "light", text: `${on} ${on > 1 ? "Lampen" : "Lampe"} an` });
 
   return (
@@ -474,7 +476,7 @@ function RoomRow({
             )}
           </span>
         </span>
-        {climate && Number.isFinite(climate.temperature) && <span className="m-room-temp">{fmtC(climate.temperature)}°</span>}
+        {climate && Number.isFinite(climate.temperature) && <span className="m-room-temp">{fmtC(climate.temperature)}°{climate.humidity!==undefined && <small className="m-muted">{climate.humidity} % · {climate.source??"tado"}</small>}</span>}
         <svg className="m-room-arrow" viewBox="0 0 24 24" aria-hidden>
           <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -708,16 +710,12 @@ function HeatRow({ room, label, onDone }: { room: ClimateRoom; label?: string; o
     if (room.id === undefined) return;
     setMsg("Sende …");
     try {
-      const res = await fetch("/api/climate/room", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: room.id, action: "set", temperature }),
-      });
-      if (!res.ok) throw new Error();
+      await setRoom(room,{action:"set",temperature});
       setMsg(`Auf ${fmtC(temperature)}° gestellt`);
       onDone();
     } catch {
-      setMsg("tado nicht erreichbar");
+      setTarget(room.target??null);
+      setMsg("Heizung nicht erreichbar");
     } finally {
       editing.current = false;
     }
@@ -733,11 +731,13 @@ function HeatRow({ room, label, onDone }: { room: ClimateRoom; label?: string; o
     timer.current = setTimeout(() => send(next), 1500);
   };
 
+  useEffect(()=>{ if(!msg) return; const id=setTimeout(()=>setMsg(""),4500); return ()=>clearTimeout(id); },[msg]);
   const info =
     msg ||
     [
       Number.isFinite(room.temperature) ? `ist ${fmtC(room.temperature)}°` : null,
-      room.note ?? (target === null ? "aus" : room.heatingPower > 0 ? "heizt" : room.manual ? "manuell" : "nach Zeitplan"),
+      room.humidity !== undefined ? room.humidity+" %" : null,
+      room.note ?? (room.entity ? room.source : target === null ? "aus" : room.heatingPower > 0 ? "heizt" : room.manual ? "manuell" : "nach Zeitplan"),
     ]
       .filter(Boolean)
       .join(" · ");

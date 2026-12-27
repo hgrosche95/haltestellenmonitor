@@ -148,3 +148,13 @@ Home Assistant mit Beispielwerten: zusätzlich `&ha=mock`.
 Zustandsänderungen schickt die App als Browser-Event `smarthome`
 (`event.detail` = Zustand), Home Assistant als Event `homeassistant`
 (höchstens einmal pro Sekunde).
+
+## Heizung und Raumklima
+
+Bei aktiver HaBridge laufen Sollwerte, Ein und Aus einschließlich „Alle aus“ lokal über die vier Matter-Thermostate. Die App wartet auf deren Rückmeldung. Nach erneutem Koppeln die Zuordnung in `src/app/heating.ts` prüfen. Für die Küche dort nach dem Anlernen den Präfix des IKEA-Sensors ergänzen.
+
+Fehlt die IKEA-Temperatur, zeigt die App die Temperatur und Feuchte des Heizkörpers mit dem Hinweis tado. Bei fehlender IKEA-Feuchte bleibt das Feld leer. Bei einer Raumkorrektur zeigt die App das ursprüngliche Ziel aus dem Regelwert-Helfer, solange der korrigierte Sollwert mit dem Thermostat übereinstimmt.
+
+„Zeitplan“ verwendet die tado-Cloud. Der Einzelraum muss dort unter gleichem Namen verfügbar sein. Ohne aktive HaBridge bleibt die bisherige Cloud-Steuerung verfügbar, soweit tado die Räume liefert. Die Matter-Thermostate melden derzeit keine Heizleistung, Fenstererkennung oder Zeitplanaktivität. „Aktiv“ bedeutet eingeschalteter Heizmodus.
+
+Test mit `?ha=mock` im Browser. Im Wohnzimmer sind 21 °C als Raumziel und 22,5 °C als korrigierter Thermostatwert hinterlegt.
