@@ -8,7 +8,7 @@ const rooms = [
   ["Wohnzimmer", "_4", "alpstuga_air_quality_monitor", "wohnzimmer"],
   ["Büro", "", "buro_timmerflotte_6", "buro"],
   ["Schlafzimmer", "_3", "schlafzimmer_timmerflotte_4", "schlafzimmer"],
-  ["Küche", "_2", "", "kuche"],
+  ["Küche", "_2", "kuche_timmerflotte_9", "kuche"],
 ] as const;
 
 function numeric(x: unknown) {

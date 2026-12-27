@@ -277,7 +277,9 @@ export const HOME_ASSISTANT = {
     { entity: "media_player.esszimmer_esszimmer", name: "Sonos Esszimmer", room: "Küche" },
   ] as HaDevice[],
   /** Steckdosen (switch.*), z. B. die LSC-Steckdose, sobald sie in Home Assistant ist */
-  plugs: [] as HaDevice[],
+  plugs: [
+    { entity: "switch.buro_lampe_buro", name: "Lampe Büro", room: "Büro" },
+  ] as HaDevice[],
 };
 
 /**
@@ -298,6 +300,7 @@ export const FLOOR_PLAN = {
     { match: ["decke", "wohnzimmer lampe", "wohnzimmerlampe"], room: "Wohnzimmer", x: 1214, y: 300, icon: "pendant" as const },
     { match: ["led", "leiste", "strip"], room: "Wohnzimmer", x: 1365, y: 260, icon: "strip" as const },
     { match: ["schlafzimmer"], room: "Schlafzimmer", x: 575, y: 690, icon: "pendant" as const },
+    { match: ["lampe büro"], room: "Büro", x: 1035, y: 247, icon: "pendant" as const },
     { match: ["spiegel"], room: "Bad", x: 1000, y: 720, icon: "pendant" as const },
     // Balkon: Streifen über der Wohnung (vor den Balkontüren von Büro und Wohnzimmer)
     { match: ["balkon 1", "balkon1"], room: "Balkon", x: 925, y: 128, icon: "pendant" as const },
