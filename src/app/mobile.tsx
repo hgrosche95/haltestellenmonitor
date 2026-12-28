@@ -1,5 +1,6 @@
 "use client";
 import { Air } from "./Air";
+import { HeatStep } from "./HeatStep";
 import { setRoom } from "@/app/heating";
 import { Silvia } from "./Silvia";
 
@@ -47,7 +48,7 @@ export function MobileView({ vm, home }: { vm: ViewModel; home: SmartHome | null
   return (
     <div className="m" data-theme={vm.theme} ref={scroller}>
       <div className="m-page">
-        {haStatus === "error" && tab !== "recipes" && <OfflineBanner viaGoogle={Boolean(home?.state.devices.length)} />}
+        {tab !== "recipes" && <OfflineBanner status={haStatus} viaGoogle={Boolean(home?.state.devices.length)} />}
         {tab === "start" && <StartTab vm={vm} home={home} go={go} />}
         {tab === "travel" && <TravelTab vm={vm} />}
         {tab === "home" && <HomeTab vm={vm} home={home} />}
@@ -88,19 +89,41 @@ const buzz = () => {
   }
 };
 
-function OfflineBanner({ viaGoogle }: { viaGoogle: boolean }) {
+function OfflineBanner({ status, viaGoogle }: { status: ReturnType<typeof useHaStatus>; viaGoogle: boolean }) {
+  const [visible, show] = useState(false);
+  const [retrying, retry] = useState(false);
+  useEffect(() => {
+    if (status === "ready" || !status || status === "unconfigured") {
+      show(false);
+      retry(false);
+      return;
+    }
+    const timer = setTimeout(() => show(true), status === "error" ? 2200 : 8000);
+    return () => clearTimeout(timer);
+  }, [status]);
+  useEffect(() => {
+    if (!retrying) return;
+    const timer = setTimeout(() => retry(false), 1800);
+    return () => clearTimeout(timer);
+  }, [retrying]);
+  if (!visible || status === "ready") return null;
+  const waiting = retrying || status === "connecting";
+  const canRetry = typeof window.HaBridge?.reconnect === "function";
   return (
     <div className="m-offline" role="status">
       <svg viewBox="0 0 24 24" aria-hidden>
         <path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0M12 19h.01M3 3l18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       </svg>
       <span>
-        <b>Zuhause nicht erreichbar</b>
+        <b>{waiting ? "Verbinde mit Zuhause …" : "Zuhause nicht erreichbar"}</b>
         <small>{viaGoogle ? "Lampen laufen gerade über Google Home" : "Lampen und Musik gerade nicht schaltbar"}</small>
       </span>
-      <button type="button" onClick={() => location.reload()}>
-        Erneut
-      </button>
+      {canRetry ? <button type="button" disabled={waiting} onClick={() => {
+        retry(true);
+        window.HaBridge?.reconnect?.();
+      }}>
+        {waiting ? "Verbinde …" : "Erneut"}
+      </button> : <small>App aktualisieren</small>}
     </div>
   );
 }
@@ -702,23 +725,26 @@ function HeatRow({ room, label, onDone }: { room: ClimateRoom; label?: string; o
   const [target, setTarget] = useState<number | null>(room.target ?? null);
   const [msg, setMsg] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [busy, setBusy] = useState(false);
   const editing = useRef(false);
   useEffect(() => {
     if (!editing.current) setTarget(room.target ?? null);
   }, [room.target]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const send = async (temperature: number) => {
+  const send = async (temperature: number | null) => {
     if (room.id === undefined) return;
+    setBusy(true);
     setMsg("Sende …");
     try {
-      await setRoom(room,{action:"set",temperature});
-      setMsg(`Auf ${fmtC(temperature)}° gestellt`);
+      await setRoom(room, temperature === null ? {action:"off"} : {action:"set",temperature});
+      setMsg(temperature === null ? "Heizung aus" : `Auf ${fmtC(temperature)}° gestellt`);
       onDone();
     } catch {
       setTarget(room.target??null);
       setMsg("Heizung nicht erreichbar");
     } finally {
+      setBusy(false);
       editing.current = false;
     }
   };
@@ -730,7 +756,7 @@ function HeatRow({ room, label, onDone }: { room: ClimateRoom; label?: string; o
     setTarget(next);
     setMsg("");
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => send(next), 1500);
+    timer.current = setTimeout(() => send(next), 550);
   };
 
   useEffect(()=>{ if(!msg) return; const id=setTimeout(()=>setMsg(""),4500); return ()=>clearTimeout(id); },[msg]);
@@ -750,13 +776,18 @@ function HeatRow({ room, label, onDone }: { room: ClimateRoom; label?: string; o
         <b>{label ?? room.name}</b>
         <small className={room.heatingPower > 0 && !msg ? "m-late" : "m-muted"}>{info}</small>
       </span>
-      <button type="button" className="m-round" aria-label={`${room.name} kälter`} disabled={target === null || room.id === undefined} onClick={() => step(-0.5)}>
-        −
-      </button>
-      <b className="m-heat-val">{target === null ? "aus" : `${fmtC(target)}°`}</b>
-      <button type="button" className="m-round" aria-label={`${room.name} wärmer`} disabled={room.id === undefined} onClick={() => step(0.5)}>
-        +
-      </button>
+      <button type="button" className="m-heat-off" aria-label={`${room.name} Heizung ausschalten`}
+        disabled={busy || room.id === undefined || target === null}
+        onClick={() => {
+          clearTimeout(timer.current);
+          buzz();
+          editing.current = true;
+          setTarget(null);
+          void send(null);
+        }}>{room.id === undefined ? "–" : "Aus"}</button>
+      <HeatStep type="button" className="m-round" aria-label={`${room.name} kälter`} disabled={busy || target === null || room.id === undefined} step={() => step(-0.5)}>−</HeatStep>
+      <b className="m-heat-val">{target === null ? "–" : `${fmtC(target)}°`}</b>
+      <HeatStep type="button" className="m-round" aria-label={`${room.name} wärmer`} disabled={busy || room.id === undefined} step={() => step(0.5)}>+</HeatStep>
     </div>
   );
 }

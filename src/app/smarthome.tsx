@@ -111,7 +111,16 @@ export function useSmartHome(): { state: SmartState; bridge: HomeBridge } | null
   }, []);
 
   const google = state && typeof window !== "undefined" && window.HomeBridge ? { state, bridge: window.HomeBridge } : null;
-  return ha ? withHomeAssistant(google, ha) : google;
+  const home = ha ? withHomeAssistant(google, ha) : google;
+  if (!home) return null;
+  // Auch beim Google-Fallback und bei „Wir gehen“ dieselben Lampen ignorieren.
+  const devices = home.state.devices.filter(d => {
+    if (d.kind !== "light") return true;
+    if (d.id.startsWith(HA_PREFIX)) return !["ha:light.spiegel", "ha:light.schlafzimmer"].includes(d.id);
+    const name = d.name.toLowerCase().replace(/[ _-]/g, "");
+    return !["spiegel","badspiegel","spiegelbad","schlafzimmer","schlafzimmerlampe","lampeschlafzimmer"].includes(name);
+  });
+  return { ...home, state: {...home.state, devices} };
 }
 
 /**

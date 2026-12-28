@@ -27,6 +27,7 @@ export interface HaState {
 }
 
 interface HaBridge {
+  reconnect?(): void;
   requestAirHistory?(): void;
   getState(): string;
   callService(domain: string, service: string, data: string): void;
@@ -91,6 +92,14 @@ function installMock(offline = false) {
   };
   window.HaBridge = {
     getState: () => JSON.stringify(state),
+    reconnect() {
+      state = {...state, status:"connecting", error:null};
+      window.dispatchEvent(new CustomEvent("homeassistant", {detail:state}));
+      setTimeout(() => {
+        state = {...state, status:"ready"};
+        window.dispatchEvent(new CustomEvent("homeassistant", {detail:state}));
+      }, 800);
+    },
     requestAirHistory() {
       const end=Date.now();
       const points=(values:number[])=>values.map((v,i)=>[end-(values.length-1-i)*3600000,v]);

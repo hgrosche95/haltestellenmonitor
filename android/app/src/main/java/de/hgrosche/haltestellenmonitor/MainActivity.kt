@@ -111,6 +111,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         web.onResume()
+        homeAssistant.resumeConnection()
+        pushHaState()
     }
 
     override fun onPause() {

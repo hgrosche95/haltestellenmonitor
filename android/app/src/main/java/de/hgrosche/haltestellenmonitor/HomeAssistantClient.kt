@@ -93,11 +93,29 @@ class HomeAssistantClient(private val baseUrl: String, private val token: String
         result.toString()
     }
     private val entities = LinkedHashMap<String, JSONObject>()
-    private var socket: WebSocket? = null
+    @Volatile private var socket: WebSocket? = null
     private var retryJob: Job? = null
     private var backoffMs = 5_000L
     private var started = false
 
+    @Synchronized
+    fun reconnect() {
+        if (!configured || _state.value.status == "ready") return
+        retryJob?.cancel()
+        backoffMs = 5_000L
+        started = true
+        val old = socket
+        socket = null
+        old?.cancel()
+        connect()
+    }
+
+    @Synchronized
+    fun resumeConnection() {
+        if (started && _state.value.status == "error") reconnect()
+    }
+
+    @Synchronized
     fun start() {
         if (!configured || started) return
         started = true
@@ -120,8 +138,19 @@ class HomeAssistantClient(private val baseUrl: String, private val token: String
 
     private fun connect() {
         val wsUrl = baseUrl.trimEnd('/').replaceFirst(Regex("^http"), "ws") + "/api/websocket"
-        _state.value = _state.value.copy(status = "connecting")
-        socket = http.newWebSocket(Request.Builder().url(wsUrl).build(), Listener())
+        _state.value = State("connecting")
+        entities.clear()
+        val ws = http.newWebSocket(Request.Builder().url(wsUrl).build(), Listener())
+        socket = ws
+        retryJob = scope.launch {
+            delay(15_000)
+            synchronized(this@HomeAssistantClient) {
+                if (socket === ws && _state.value.status == "connecting") {
+                    scheduleReconnect("Zeitüberschreitung")
+                    ws.cancel()
+                }
+            }
+        }
     }
 
     private fun scheduleReconnect(reason: String) {
@@ -130,8 +159,12 @@ class HomeAssistantClient(private val baseUrl: String, private val token: String
         retryJob?.cancel()
         retryJob = scope.launch {
             delay(backoffMs)
-            backoffMs = (backoffMs * 2).coerceAtMost(60_000L)
-            connect()
+            synchronized(this@HomeAssistantClient) {
+                if (started && socket == null && _state.value.status == "error") {
+                    backoffMs = (backoffMs * 2).coerceAtMost(60_000L)
+                    connect()
+                }
+            }
         }
     }
 
@@ -141,13 +174,19 @@ class HomeAssistantClient(private val baseUrl: String, private val token: String
 
     private inner class Listener : WebSocketListener() {
         override fun onMessage(webSocket: WebSocket, text: String) {
+            synchronized(this@HomeAssistantClient) {
+                if (socket !== webSocket) return
+                handleMessage(webSocket, text)
+            }
+        }
+
+        private fun handleMessage(webSocket: WebSocket, text: String) {
             val msg = runCatching { JSONObject(text) }.getOrNull() ?: return
             when (msg.optString("type")) {
                 "auth_required" -> webSocket.send(
                     JSONObject().put("type", "auth").put("access_token", token).toString(),
                 )
                 "auth_ok" -> {
-                    backoffMs = 5_000L
                     webSocket.send(
                         JSONObject().put("id", nextId.getAndIncrement()).put("type", "subscribe_entities").toString(),
                     )
@@ -156,9 +195,13 @@ class HomeAssistantClient(private val baseUrl: String, private val token: String
                     // falsches Token: nicht dauernd neu versuchen
                     _state.value = State("error", error = "Home Assistant: Token ungültig")
                     webSocket.close(1000, null)
+                    retryJob?.cancel()
+                    socket = null
                     started = false
                 }
-                "event" -> synchronized(entities) {
+                "event" -> {
+                    retryJob?.cancel()
+                    backoffMs = 5_000L
                     applyDiff(msg.optJSONObject("event") ?: return)
                     publish()
                 }
@@ -168,13 +211,21 @@ class HomeAssistantClient(private val baseUrl: String, private val token: String
             }
         }
 
+        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+            webSocket.close(1000, null)
+        }
+
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            if (started) scheduleReconnect("Verbindung geschlossen")
+            synchronized(this@HomeAssistantClient) {
+                if (started && socket === webSocket) scheduleReconnect("Verbindung geschlossen")
+            }
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             Log.w(TAG, "Verbindung fehlgeschlagen", t)
-            if (started) scheduleReconnect("Home Assistant nicht erreichbar")
+            synchronized(this@HomeAssistantClient) {
+                if (started && socket === webSocket) scheduleReconnect("Home Assistant nicht erreichbar")
+            }
         }
     }
 

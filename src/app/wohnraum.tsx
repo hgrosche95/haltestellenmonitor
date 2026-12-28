@@ -1,5 +1,6 @@
 "use client";
 import { Air } from "./Air";
+import { HeatStep } from "./HeatStep";
 import { setRoom } from "@/app/heating";
 import { Silvia } from "./Silvia";
 
@@ -1265,7 +1266,7 @@ function RoomWindow({
     setTarget(next);
     setMsg("");
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => send({ action: "set", temperature: next }, `Auf ${fmtC(next)}° gestellt`), 1500);
+    timer.current = setTimeout(() => send({ action: "set", temperature: next }, `Auf ${fmtC(next)}° gestellt`), 550);
   };
 
   const lampsOn = lamps.filter((d) => d.on).length;
@@ -1304,16 +1305,12 @@ function RoomWindow({
                   <RadiatorIcon /> Heizung
                 </span>
                 <div className="w-rw-dial">
-                  <button type="button" onClick={() => step(-0.5)} disabled={busy || room.id===undefined || target === null} aria-label="Kälter">
-                    −
-                  </button>
+                  <HeatStep type="button" step={() => step(-0.5)} disabled={busy || room.id===undefined || target === null} aria-label="Kälter">−</HeatStep>
                   <span className="w-rw-target">
                     <small>Soll</small>
                     <b>{target === null ? "aus" : `${fmtC(target)}°`}</b>
                   </span>
-                  <button type="button" disabled={busy || room.id===undefined} onClick={() => step(0.5)} aria-label="Wärmer">
-                    +
-                  </button>
+                  <HeatStep type="button" disabled={busy || room.id===undefined} step={() => step(0.5)} aria-label="Wärmer">+</HeatStep>
                 </div>
                 <span className="w-rw-note">
                   {msg ||
