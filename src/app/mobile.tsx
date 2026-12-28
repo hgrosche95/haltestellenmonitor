@@ -15,7 +15,7 @@ import { FLOOR_PLAN, HERO } from "@/config";
 import type { ClimateRoom, StopBoard } from "@/lib/types";
 import { ClimateAllButtons, dateLong, fmtTime, groupEvents, prepare, rainSummary, weatherWord, weekday, type Dep, type ViewModel } from "./designs";
 import { LeaveButton, type SmartDevice, type SmartHome } from "./smarthome";
-import { LampIcon } from "./icons";
+import { WeatherIcon, LampIcon } from "./icons";
 import { useHaStatus } from "./homeassistant";
 import { zoneOfLamp } from "./wohnraum";
 import { Handy } from "./handy/Handy";
@@ -39,19 +39,34 @@ export function useIsPhone() {
 export function MobileView({ vm, home }: { vm: ViewModel; home: SmartHome | null }) {
   const [tab, setTab] = useState<Tab>("start");
   const scroller = useRef<HTMLDivElement>(null);
+  const [detail, setDetail] = useState(false);
+  const previousScroll = useRef(0);
+  const showLiving = () => {
+    previousScroll.current = scroller.current?.scrollTop ?? 0;
+    setDetail(true);
+    scroller.current?.scrollTo({top:0});
+  };
   const go = (t: Tab) => {
+    setDetail(false);
     setTab(t);
     scroller.current?.scrollTo({ top: 0 });
   };
   const haStatus = useHaStatus();
 
   return (
-    <div className="m" data-theme={vm.theme} ref={scroller}>
+    <div className={`m${detail || tab === "start" ? " m-fusion" : ""}`} data-theme={vm.theme} ref={scroller}>
       <div className="m-page">
         {tab !== "recipes" && <OfflineBanner status={haStatus} viaGoogle={Boolean(home?.state.devices.length)} />}
-        {tab === "start" && <StartTab vm={vm} home={home} go={go} />}
-        {tab === "travel" && <TravelTab vm={vm} />}
-        {tab === "home" && <HomeTab vm={vm} home={home} />}
+        {detail ? (
+          <LivingRoom vm={vm} home={home} back={() => {
+            setDetail(false);
+            requestAnimationFrame(() => scroller.current?.scrollTo({top:previousScroll.current}));
+          }} />
+        ) : <>
+          {tab === "start" && <StartTab vm={vm} home={home} go={go} showLiving={showLiving} />}
+          {tab === "travel" && <TravelTab vm={vm} />}
+          {tab === "home" && <HomeTab vm={vm} home={home} showLiving={showLiving} />}
+        </>}
       </div>
       {/* Rezepte: die Handy-Küche (/handy) als eigener Tab, mit Leiste darüber */}
       {tab === "recipes" && (
@@ -60,9 +75,9 @@ export function MobileView({ vm, home }: { vm: ViewModel; home: SmartHome | null
         </div>
       )}
       <nav className="m-nav" aria-label="Seiten">
-        <TabButton on={tab === "start"} onClick={() => go("start")} label="Übersicht" icon="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z" />
+        <TabButton on={!detail && tab === "start"} onClick={() => go("start")} label="Übersicht" icon="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z" />
         <TabButton on={tab === "travel"} onClick={() => go("travel")} label="Monitor" icon="M5 3h14v14H5zM5 11h14M8 21l2-4M16 21l-2-4" />
-        <TabButton on={tab === "home"} onClick={() => go("home")} label="Dashboard" icon="M3 11l9-7 9 7v10h-6v-6H9v6H3z" />
+        <TabButton on={detail || tab === "home"} onClick={() => go("home")} label="Dashboard" icon="M3 11l9-7 9 7v10h-6v-6H9v6H3z" />
         <TabButton on={tab === "recipes"} onClick={() => go("recipes")} label="Rezepte" icon="M6 3h11a2 2 0 0 1 2 2v16H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1zM5 17a2 2 0 0 1 2-2h12M9 7h6M9 11h4" />
       </nav>
     </div>
@@ -164,7 +179,25 @@ function useHero(vm: ViewModel) {
   return all.sort((x, y) => x.d.leaveMins - y.d.leaveMins)[0];
 }
 
-function StartTab({ vm, home, go }: { vm: ViewModel; home: SmartHome | null; go: (t: Tab) => void }) {
+function Skyline() {
+  return <svg className="m-rhine" viewBox="0 0 270 109" aria-hidden="true">
+    <circle cx="185" cy="50" r="37" fill="#fff5ce" />
+    <path fill="#ad603f" opacity=".45" d="M0 79V61h13V48h10v13h9V45h14v13h8v-9h15v9h9V43h10v13h13V38h11v18h9V44h8v8h10V38h9v12h17v23h16V45h9v6h6v-8h8v14h20V32h9v18h16v6h17v25Z" />
+    <path fill="#ae5d40" d="M155 77l3-46-5-7h6V2h2v22h6l-5 7 3 46M209 76V39l4-16 4 16v37m2 0V43l4-15 4 15v33"/>
+    <path fill="#e69f61" d="M0 73l270 7v29H0Z"/>
+    <path stroke="#fff1bc" strokeWidth="1.5" d="M56 87h51m25 11h29m10-11h39m-20 6h32M145 83h33"/>
+    <g stroke="currentColor" fill="none">
+      <path strokeWidth="3" d="M0 65l270 11M94 21v67M238 45v45"/>
+      <path d="M46 66l48-45 48 50M63 68l31-47 31 49M80 68l14-47 14 49M207 74l31-29 31 31M222 74l16-29 16 31"/>
+    </g>
+    <path fill="#854a31" d="M165 109q60-31 105-29v29Z"/>
+    <path fill="#42342d" d="M212 109q34-20 58-19v19Z"/>
+  </svg>;
+}
+
+type PhoneProps = {vm: ViewModel; home: SmartHome | null; showLiving: () => void};
+
+function StartTab({ vm, home, go, showLiving }: PhoneProps & { go: (t: Tab) => void }) {
   const w = vm.weather && !vm.weather.error && vm.weather.hourly ? vm.weather : null;
   const rain = w ? rainSummary(w, vm.umbrellaThreshold) : null;
   const hero = useHero(vm);
@@ -173,43 +206,62 @@ function StartTab({ vm, home, go }: { vm: ViewModel; home: SmartHome | null; go:
     .map((st) => ({ st, d: prepare(st, vm.now).find((d) => !(hero && hero.st === st && hero.d.key === d.key)) }))
     .filter((x): x is { st: StopBoard; d: Dep } => Boolean(x.d))
     .slice(0, 3);
-  const lights = (home?.state.devices.filter((d) => d.kind !== "speaker") ?? []).sort((a, b) => Number(Boolean(b.on)) - Number(Boolean(a.on)));
+  const lights = home?.state.devices.filter((d) => d.kind !== "speaker") ?? [];
   const speaker = home?.state.devices.filter((d) => d.kind === "speaker").sort((a, b) => Number(Boolean(b.playing)) - Number(Boolean(a.playing)))[0];
 
+  const hour = new Date(vm.now).getHours();
+  const priority = ["Wohnzimmer","Büro"].map(room=>lights.find(d=>zoneOfLamp(d)===room))
+    .filter((d): d is SmartDevice => !!d);
+  const ordered = [...priority, ...lights.filter(d=>!priority.includes(d))];
+  const tiles = (list: SmartDevice[]) => home && list.length > 0 && (
+    <div className="m-tiles">
+      {list.map(d=><LampTile key={d.id} d={d} home={home} />)}
+    </div>
+  );
   return (
     <>
       <header className="m-head">
         <div>
-          <span className="m-muted">
-            {weekday(vm.now)}, {dateLong(vm.now)}
-          </span>
-          <h1>{fmtTime(vm.now)}</h1>
+          <span className="m-muted">{weekday(vm.now)}, {dateLong(vm.now)} · {fmtTime(vm.now)}</span>
+          <h1>{hour < 5 ? "Gute Nacht" : hour < 11 ? "Guten Morgen" : hour < 18 ? "Guten Tag" : "Guten Abend"}</h1>
         </div>
-        {w && (
-          <div className="m-temp">
-            <b>{Math.round(w.current.temperature)}°</b>
-            <span className="m-muted">{weatherWord(w.current.weatherCode)}</span>
-          </div>
-        )}
+        {w && <div className="m-temp" aria-label={weatherWord(w.current.weatherCode)}>
+          <WeatherIcon code={w.current.weatherCode}/><b>{Math.round(w.current.temperature)}°</b>
+        </div>}
       </header>
-
-      <Silvia quick />
-      <Air phone dark={vm.theme==="dark"} />
       {hero && (
         <button type="button" className={`m-hero ${hero.d.state}`} onClick={() => go("travel")}>
+          <Skyline />
           <span className="m-hero-top">
             <span className="m-badge inv">{hero.d.line}</span>
-            <b>{hero.d.destination}</b>
-            <span>ab {hero.d.depClock}</span>
+            <b>{hero.st.label}</b>
+            <span>{hero.d.depClock}{hero.d.delay ? ` · +${hero.d.delay}` : ""}</span>
           </span>
-          <span className="m-hero-big">{hero.d.state === "go" ? "Jetzt los" : `Los in ${hero.d.leaveMins} min`}</span>
-          <span className="m-hero-sub">
-            ab {hero.st.label} · {hero.st.walkMinutes ?? 0} min zu Fuß
-            {hero.d.delay ? ` · +${hero.d.delay}` : ""}
-          </span>
+          <span className="m-hero-big">{isStale(vm) ? "Stand veraltet" : hero.d.state === "go" ? "Jetzt los" : `In ${hero.d.leaveMins} Min. los`}</span>
+          <span className="m-hero-sub">{hero.d.destination}<br/>{hero.st.walkMinutes ?? 0} Min. zu Fuß</span>
         </button>
       )}
-
+      {!vm.stops && <Skeleton rows={3} label="Abfahrten · lädt" />}
+      <div className="m-quick-pair">
+        <Silvia quick />
+        <Air phone dark={vm.theme==="dark"} />
+      </div>
+      {tiles(ordered.slice(0,2))}
+      {vm.climateLoading && <Skeleton rows={2} label="Heizung · lädt" />}
+      {vm.climate && vm.climate.rooms.length > 0 && (
+        <section className="m-card m-thermostats" aria-label="Heizung">
+          {vm.climate.rooms.map(r=>(
+            <HeatRow key={r.name} room={r} onDone={() => vm.reloadClimate?.()}
+              onOpen={r.name === "Wohnzimmer" ? showLiving : undefined} />
+          ))}
+        </section>
+      )}
+      {vm.climate && vm.climate.rooms.length > 0 && <div className="m-heat-all wide">
+        <button className="m-link" type="button" onClick={()=>go("home")}>Alle Räume ›</button>
+        <ClimateAllButtons rooms={vm.climate.rooms} onDone={() => vm.reloadClimate?.()} pill="m-chip" />
+      </div>}
+      {tiles(ordered.slice(2))}
+      {home && speaker && <section className="m-card"><MiniPlayer d={speaker} home={home}/></section>}
       {next.length > 0 && (
         <section className={`m-card m-list${isStale(vm) ? " m-stale" : ""}`}>
           {isStale(vm) && <StaleChip vm={vm} />}
@@ -222,43 +274,10 @@ function StartTab({ vm, home, go }: { vm: ViewModel; home: SmartHome | null; go:
           ))}
         </section>
       )}
-      {!vm.stops && <Skeleton rows={3} label="Abfahrten · lädt" />}
+
 
       {rain && <p className="m-pill">{rain.text}</p>}
 
-      {home && (lights.length > 0 || speaker) && (
-        <section className="m-card">
-          <div className="m-card-head">
-            <h2>Zuhause</h2>
-            <button type="button" className="m-link" onClick={() => go("home")}>
-              Alle Räume ›
-            </button>
-          </div>
-          {lights.length > 0 && (
-            <div className="m-tiles">
-              {lights.map((d) => (
-                <LampTile key={d.id} d={d} home={home} />
-              ))}
-            </div>
-          )}
-          {speaker && <MiniPlayer d={speaker} home={home} />}
-        </section>
-      )}
-
-      {vm.climateLoading && <Skeleton rows={2} label="Heizung · lädt" />}
-      {vm.climate && vm.climate.rooms.length > 0 && (
-        <section className="m-card">
-          <div className="m-card-head">
-            <h2>Heizung</h2>
-            <span className="m-heat-all">
-              <ClimateAllButtons rooms={vm.climate.rooms} onDone={() => vm.reloadClimate?.()} pill="m-chip" />
-            </span>
-          </div>
-          {vm.climate.rooms.map((r) => (
-            <HeatRow key={r.id ?? r.name} room={r} onDone={() => vm.reloadClimate?.()} />
-          ))}
-        </section>
-      )}
     </>
   );
 }
@@ -378,7 +397,29 @@ function TravelTab({ vm }: { vm: ViewModel }) {
 
 /* ---------------- Zuhause ---------------- */
 
-function HomeTab({ vm, home }: { vm: ViewModel; home: SmartHome | null }) {
+function LivingRoom({vm, home, back}: Omit<PhoneProps, "showLiving"> & {back: () => void}) {
+  const room = vm.climate?.rooms.find(r=>r.name==="Wohnzimmer");
+  const devices = home?.state.devices ?? [];
+  const lamps = devices.filter(d=>d.kind!=="speaker" && zoneOfLamp(d)==="Wohnzimmer");
+  const speakers = devices.filter(d=>d.kind==="speaker" && d.room==="Wohnzimmer");
+  return <>
+    <header className="m-detail-head">
+      <button className="m-round" type="button" aria-label="Zurück" onClick={back}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <h1>Wohnzimmer</h1>
+    </header>
+    <section className="m-card m-controls">
+      {room && <HeatRow room={room} label="Heizung" onDone={()=>vm.reloadClimate?.()} />}
+      {home && lamps.map(d=><LampRow key={d.id} d={d} home={home} />)}
+      {!room && !lamps.length && <span className="m-muted">Keine Geräte erreichbar</span>}
+    </section>
+    <Air phone inline dark={vm.theme==="dark"}/>
+    {home && speakers.map(d=><section key={d.id} className="m-card"><Player d={d} home={home}/></section>)}
+  </>;
+}
+
+function HomeTab({ vm, home, showLiving }: PhoneProps) {
   const lights = home?.state.devices.filter((d) => d.kind !== "speaker") ?? [];
   const speakers = (home?.state.devices.filter((d) => d.kind === "speaker") ?? []).sort((a, b) => Number(Boolean(b.playing)) - Number(Boolean(a.playing)));
   const onCount = lights.filter((d) => d.on).length;
@@ -432,7 +473,7 @@ function HomeTab({ vm, home }: { vm: ViewModel; home: SmartHome | null }) {
           climate={r.climate}
           home={home}
           open={open === r.name}
-          onToggle={() => setOpen(open === r.name ? null : r.name)}
+          onToggle={r.name==="Wohnzimmer" ? showLiving : () => setOpen(open === r.name ? null : r.name)}
           onHeatDone={() => vm.reloadClimate?.()}
         />
       ))}
@@ -486,7 +527,7 @@ function RoomRow({
 
   return (
     <section className={`m-card m-room${open ? " open" : ""}`}>
-      <button type="button" className="m-room-head" onClick={onToggle} aria-expanded={open}>
+      <button type="button" className="m-room-head" onClick={onToggle} aria-expanded={label === "Wohnzimmer" ? undefined : open}>
         <span className="m-room-name">
           <b>{label}</b>
           <span className="m-chips">
@@ -612,10 +653,10 @@ function LampTile({ d, home, big }: { d: SmartDevice; home: SmartHome; big?: boo
 
   return (
     <div className={`m-lamp${d.on ? " on" : ""}${slider ? " wide" : ""}${sw.pending ? " busy" : ""}${sw.failed ? " failed" : ""}`}>
-      <button type="button" className="m-lamp-btn" onClick={sw.toggle} disabled={d.on === null} aria-pressed={Boolean(d.on)}>
+      <button type="button" className="m-lamp-btn" onClick={sw.toggle} disabled={d.on === null} aria-pressed={Boolean(d.on)} aria-label={`${d.name} · ${sub}`}>
         <LampIcon name={d.name} />
         <span>
-          <b>{d.name}</b>
+          <b>{d.name.replace(/^(Wohnzimmer) Lampe$|^Lampe (Büro)$/i, "$1$2")}</b>
           <small>
             {big && d.room ? `${d.room} · ` : ""}
             {sub}
@@ -720,8 +761,8 @@ function Player({ d, home }: { d: SmartDevice; home: SmartHome }) {
 
 const fmtC = (n: number) => n.toLocaleString("de-DE", { minimumFractionDigits: n % 1 ? 1 : 0, maximumFractionDigits: 1 });
 
-/** Heizung eines Raums: − / + stellt in 0,5°-Schritten, gesendet wird 1,5 s nach dem letzten Tippen */
-function HeatRow({ room, label, onDone }: { room: ClimateRoom; label?: string; onDone: () => void }) {
+/** Heizung eines Raums: − / + stellt in 0,5°-Schritten, gesendet wird 550 ms nach dem letzten Tippen */
+function HeatRow({ room, label, onDone, onOpen }: { onOpen?: () => void; room: ClimateRoom; label?: string; onDone: () => void }) {
   const [target, setTarget] = useState<number | null>(room.target ?? null);
   const [msg, setMsg] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -765,17 +806,19 @@ function HeatRow({ room, label, onDone }: { room: ClimateRoom; label?: string; o
     [
       Number.isFinite(room.temperature) ? `ist ${fmtC(room.temperature)}°` : null,
       room.humidity !== undefined ? room.humidity+" %" : null,
-      room.note ?? (room.entity ? room.source : target === null ? "aus" : room.heatingPower > 0 ? "heizt" : room.manual ? "manuell" : "nach Zeitplan"),
+      room.note ?? (label ? room.source : null),
     ]
       .filter(Boolean)
       .join(" · ");
 
+  const title = <>
+    <b>{label ?? room.name}{onOpen && " ›"}</b>
+    <small aria-live="polite" className={room.heatingPower > 0 && !msg ? "m-late" : "m-muted"}>{info}</small>
+  </>;
   return (
     <div className="m-heat">
-      <span className="m-heat-name">
-        <b>{label ?? room.name}</b>
-        <small className={room.heatingPower > 0 && !msg ? "m-late" : "m-muted"}>{info}</small>
-      </span>
+      {onOpen ? <button type="button" className="m-heat-name" onClick={onOpen}>{title}</button>
+        : <span className="m-heat-name">{title}</span>}
       <button type="button" className="m-heat-off" aria-label={`${room.name} Heizung ausschalten`}
         disabled={busy || room.id === undefined || target === null}
         onClick={() => {
@@ -784,9 +827,11 @@ function HeatRow({ room, label, onDone }: { room: ClimateRoom; label?: string; o
           editing.current = true;
           setTarget(null);
           void send(null);
-        }}>{room.id === undefined ? "–" : "Aus"}</button>
+        }}>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true"><path d="M12 2v10M7 5a9 9 0 1 0 10 0"/></svg>
+      </button>
       <HeatStep type="button" className="m-round" aria-label={`${room.name} kälter`} disabled={busy || target === null || room.id === undefined} step={() => step(-0.5)}>−</HeatStep>
-      <b className="m-heat-val">{target === null ? "–" : `${fmtC(target)}°`}</b>
+      <b className="m-heat-val">{target === null ? (room.id === undefined ? "–" : "Aus") : `${fmtC(target)}°`}</b>
       <HeatStep type="button" className="m-round" aria-label={`${room.name} wärmer`} disabled={busy || room.id === undefined} step={() => step(0.5)}>+</HeatStep>
     </div>
   );
