@@ -854,3 +854,122 @@
 }
 
 .m-room-temp small {display:block;text-align:right;font-size:12px;letter-spacing:0;font-weight:600}
+
+/* Übersicht und Raumdetail auf dem Handy */
+.m-fusion {
+  --bg:#f4efe6;
+  --blobs:none;
+  --panel:#fffdf9;
+  --tile:#ece8dd;
+  --text:#1d302a;
+  --muted:#53625b;
+  --hero:#ffdc9e;
+  --hero-ink:#1d302a;
+  --fern:#245948;
+  --on-fern:#fffaf0;
+  --glass-shadow:0 6px 15px #472e0d07;
+  --accent:#974326;
+}
+.m.m-fusion[data-theme=dark] {
+  --bg:#181f1c;
+  --blobs:none;
+  --text:#fbf5e9;
+  --muted:#c7cfc9;
+  --panel:#26332e;
+  --tile:#354640;
+  --hero:#394940;
+  --hero-ink:var(--text);
+  --fern:#f2c385;
+  --on-fern:#302415;
+  --accent:#ffce90;
+  --go:#a4e2c2;
+}
+.m-fusion .m-page {gap:10px;padding-top:max(16px,env(safe-area-inset-top))}
+.m-fusion .m-head {padding:2px;align-items:center}
+.m-fusion .m-head h1,.m-detail-head h1 {font-size:clamp(25px,7.8vw,33px);letter-spacing:-.04em}
+.m-fusion .m-temp,.m-detail-head {display:flex;flex-direction:row;align-items:center;gap:8px}
+.m-fusion .m-temp b {font-size:19px}
+.m-fusion .m-temp svg {width:27px;height:27px}
+.m-fusion .m-hero {position:relative;overflow:hidden;padding:15px 17px;box-shadow:none;border-radius:20px}
+.m-fusion .m-hero > span {position:relative}
+.m-fusion .m-hero-big {font-size:clamp(32px,10.6vw,46px);margin:4px 0}
+.m-fusion .m-hero-sub {max-width:60%}
+.m-rhine {position:absolute;width:53%;right:0;bottom:-4%;mask-image:linear-gradient(to right,transparent,#000 38%)}
+.m-fusion .m-badge.inv {color:var(--panel);background:var(--text)}
+.m-fusion .m-card {backdrop-filter:none;border-radius:20px}
+.m-quick-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.m-quick-pair:empty {display:none}
+.m-quick-pair > :only-child {grid-column:1/-1}
+.m .m-quick-pair .sv-quick {display:block;position:relative;padding:11px 12px;border-radius:16px}
+.m .m-quick-pair .sv-quick button.sv-launch {
+  padding:0;display:grid;grid-template-columns:20px 1fr;gap:5px;white-space:normal;
+  font-size:16px;justify-items:start;min-height:48px;
+}
+.m-quick-pair .sv-quick .sv-launch svg {grid-row:auto;width:20px;height:20px}
+.m .m-quick-pair .sv-launch span {grid-column:1/-1;font-size:13px;font-weight:700}
+.m .m-quick-pair .sv-power-toggle {
+  position:absolute;right:3px;top:1px;width:44px;min-height:44px;display:grid;place-items:center;
+  padding:0;background:transparent;color:var(--muted);
+}
+.m .m-quick-pair .sv-on + .sv-power-toggle {color:var(--go)}
+.m-quick-pair .sv-quick :is(.sv-warm,.sv-schedule) {padding:4px 0 0;font-size:12px}
+.m-quick-pair .sv-cycle {padding:5px 7px;border-radius:9px}
+.m-quick-pair button.air-card.phone {
+  box-shadow:none;border:none;padding:12px;gap:5px;flex-direction:column;justify-content:flex-start;align-items:start;
+  position:relative;border-radius:16px;
+}
+.m-quick-pair button.air-card.phone .symbol {display:grid;position:absolute;left:12px;top:12px;width:21px;height:21px;background:none}
+.m-quick-pair .air-icon {width:21px;height:21px}
+.m-quick-pair button.air-card.phone .ac {padding-left:30px;font-size:16px}
+.m-quick-pair button.air-card.phone .good {margin:9px 0 3px;display:block;font-size:16px}
+.m-quick-pair button.air-card.phone .arrow {display:none}
+.m-quick-pair button.air-card.phone .symbol svg {width:22px;height:22px}
+.m-quick-pair button.air-card.phone .phonevals {font-size:14px}
+.m-fusion .m-lamp {background:var(--panel);border-radius:16px}
+.m-fusion .m-lamp.on,.m-fusion .m-round.dark,.m-fusion .m-switch.on {background:var(--fern)!important;color:var(--on-fern)!important}
+.m-fusion .m-lamp-btn {display:grid;grid-template-columns:1fr auto;min-height:76px;gap:7px;padding:12px 14px}
+.m-fusion .m-lamp-btn span {display:contents}
+.m-fusion .m-lamp-btn b {grid-row:2;min-width:0;grid-column:1/-1;font-size:15px}
+.m-fusion .m-lamp-btn small {grid-column:2;grid-row:1;opacity:1}
+.m-fusion .m-thermostats {gap:0;padding:5px 12px}
+.m-fusion .m-heat {gap:3px;flex-wrap:nowrap;min-height:55px;padding:4px 0}
+.m-fusion .m-heat:first-child {border-top:none}
+.m-fusion .m-heat-name {flex-basis:0!important;min-height:44px;justify-content:center;overflow-wrap:anywhere}
+.m-fusion .m-heat-name b {font-size:14px}
+.m-fusion .m-heat-name small {font-size:12px}
+.m-fusion .m-heat-off {order:1;min-width:44px;display:grid;place-items:center;background:transparent;color:var(--go)}
+.m-fusion .m-heat-val {width:48px;font-size:17px}
+.m-fusion .m-heat-all .m-link {margin-right:auto;min-height:44px}
+.m-fusion .m-round {background:var(--tile)!important}
+.m-detail-head {gap:14px;padding:4px 0 8px}
+.m-controls .m-lamprow {display:grid;grid-template-columns:1fr auto;padding-top:10px;border-top:1px solid var(--line)}
+.m-controls .m-lamprow input {grid-row:2;grid-column:1/-1;width:100%;height:34px;accent-color:var(--accent)}
+.m-controls .m-lamprow .m-switch {grid-column:2;grid-row:1}
+.m-air-history {
+  display:block;padding:18px;border-radius:20px;background:#e1eadb;color:var(--text);
+  font-size:14px;font-weight:650;
+}
+.m[data-theme=dark] .m-air-history {background:#254839}
+.m-air-split,.m-air-history .split,.m-air-history .axes {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.m-air-split:first-child strong {font-size:clamp(32px,10vw,46px);letter-spacing:-.04em}
+.m-air-split .good {color:var(--tone,var(--go));background:var(--wash,var(--tile));padding:4px 10px;border-radius:18px}
+.m-air-history .plot {margin:12px 0}
+.m-air-history .reading {font-size:21px;font-weight:800}
+.m-air-history .graph {display:block;width:100%;height:94px}
+.m[data-theme=dark] .m-air-history .graph {filter:brightness(1.7)}
+.m-air-history :is(.axes,.hint) {font-size:12px;color:var(--muted)}
+.m-fusion .m-nav {inset:auto 0 0;max-width:560px;border-radius:0;padding:5px 6px max(6px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);box-shadow:none}
+.m-fusion .m-nav button.on {background:none;color:var(--accent)!important}
+@media (max-width:365px) {
+  .m-fusion .m-page {padding-inline:10px}
+  .m .m-quick-pair .sv-quick button.sv-launch {grid-template-columns:1fr}
+  .m .m-quick-pair .sv-quick .sv-launch svg {display:none}
+  .m-fusion .m-lamp-btn {padding-inline:10px}
+  .m-fusion .m-lamp-btn b {font-size:14px}
+  .m-fusion .m-heat {gap:0}
+  .m-fusion .m-thermostats,.m-fusion .m-controls {padding-inline:7px}
+  .m-fusion .m-heat-name b {font-size:13px}
+  .m-fusion .m-heat-val {width:43px;font-size:15px}
+  .m-quick-pair button.air-card.phone .ac {font-size:14px}
+  .m-fusion .m-hero-big {font-size:32px}
+}

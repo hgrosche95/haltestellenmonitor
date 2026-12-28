@@ -37,7 +37,7 @@ button.sv-launch.sv-on {background:#f4c25b}
 .m[data-theme="dark"] .sv-warm progress::-webkit-progress-value {background:#ffd47d}
 .sv-warm em {flex-basis:100%;font-style:normal;color:var(--late,#96341c)}
 @media(max-width:350px){
-  .sv-quick svg {display:none}
+  .sv-quick .sv-launch svg {display:none}
   .m .sv-quick button.sv-launch {grid-template-columns:1fr}
   .sv-quick .sv-remaining {grid-column:1}
 }

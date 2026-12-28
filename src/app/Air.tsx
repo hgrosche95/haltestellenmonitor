@@ -99,7 +99,7 @@ function Plot({history,kind,value}: {history?:History;kind:"co2"|"pm";value:stri
   </div>;
 }
 
-export function Air({phone=false,dark=false}:{phone?:boolean;dark?:boolean}) {
+export function Air({phone=false,dark=false,inline=false}:{phone?:boolean;dark?:boolean;inline?:boolean}) {
   const ha=useHomeAssistant();
   const entities=ha?.state.entities;
   const dialog=useRef<HTMLDialogElement>(null);
@@ -108,7 +108,7 @@ export function Air({phone=false,dark=false}:{phone?:boolean;dark?:boolean}) {
   const [failed,setFailed]=useState(false);
   const screen=entities?.[display]?.s;
   const available=!!entities?.[prefix+"kohlendioxid"] || !!entities?.[prefix+"pm25"];
-  const {data,error}=useHistory(open && available);
+  const {data,error}=useHistory((open || inline) && available);
   useEffect(()=>{
     if (!available) {setOpen(false);return;}
     if (!open) return;
@@ -146,11 +146,17 @@ export function Air({phone=false,dark=false}:{phone?:boolean;dark?:boolean}) {
   </svg>;
   const badge=<span className="good"><i className="dot"/>{status}</span>;
   return <>
-    <button className={"air-card "+(phone?"phone":"wall")} data-tone={tone} aria-haspopup="dialog" onClick={()=>setOpen(true)}>
+    {inline ? <button className="m-air-history" type="button" data-tone={tone} aria-haspopup="dialog" onClick={()=>setOpen(true)}>
+      <span className="m-air-split"><strong>{fmt("temperatur",1)} °C</strong>{fmt("luftfeuchtigkeit")} % Feuchte</span>
+      <span className="m-air-split">{badge}<span>Details ›</span></span>
+      <Plot kind="co2" value={co2} history={data}/>
+      {!data && <span role="status">{error || "Verlauf wird geladen …"}</span>}
+      <span className="m-air-split">Feinstaub PM2,5 <b>{pm} µg/m³</b></span>
+    </button> : <button className={"air-card "+(phone?"phone":"wall")} data-tone={tone} aria-haspopup="dialog" onClick={()=>setOpen(true)}>
       {phone ? <>
         <span className="symbol">{icon}</span>
-        <span><span className="ac">Raumluft {badge}</span>
-          <span className="phonevals">CO₂ {co2} ppm　·　PM2,5 {pm} µg/m³</span></span>
+        <span><span className="ac">Raumluft</span>{badge}
+          <span className="phonevals">CO₂ {co2} ppm<br/>PM2,5 {pm} µg/m³</span></span>
         <span className="arrow">›</span>
       </> : <>
         <span className="ac">{icon}Raumluft<span className="arrow">›</span></span>
@@ -158,7 +164,7 @@ export function Air({phone=false,dark=false}:{phone?:boolean;dark?:boolean}) {
         <span className="numbers">CO₂ <b>{co2} <small>ppm</small></b></span>
         <span className="numbers">PM2,5 <b>{pm} <small>µg/m³</small></b></span>
       </>}
-    </button>
+    </button>}
     {open && createPortal(<dialog className="air-detail" ref={dialog} data-theme={dark?"dark":"light"} data-tone={tone}
       aria-label="Raumluft im Wohnzimmer" onCancel={()=>setOpen(false)}
       onPointerDown={e=>e.stopPropagation()} onPointerUp={e=>e.stopPropagation()}
