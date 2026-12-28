@@ -483,6 +483,23 @@
 .m-card-head + .m-heat {
   border-top: 0;
 }
+.m-heat .m-heat-off {
+  flex: none;
+  min-width: 46px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 800;
+  border-radius: 16px;
+  color: var(--late);
+  background: var(--tile);
+  text-align: center;
+}
+.m-heat-off:disabled { opacity: .4; }
+@media (max-width: 410px) {
+  .m-heat { flex-wrap: wrap; gap: 5px; padding: 9px 0; }
+  .m-heat-name { flex-basis: 100% !important; }
+  .m-heat .m-heat-off { margin-right: auto; }
+}
 .m-heat-name {
   flex: 1;
   min-width: 0;

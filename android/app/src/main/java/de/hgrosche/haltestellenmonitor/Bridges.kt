@@ -35,6 +35,9 @@ class SmartHomeBridge(private val repo: SmartHomeRepository) {
  */
 class HomeAssistantBridge(private val ha: HomeAssistantClient, private val requestHistory: () -> Unit) {
     @JavascriptInterface
+    fun reconnect() = ha.reconnect()
+
+    @JavascriptInterface
     fun requestAirHistory() = requestHistory()
 
     @JavascriptInterface
