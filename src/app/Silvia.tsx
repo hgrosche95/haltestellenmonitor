@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useSilviaDisplay } from "./useSilviaDisplay";
 import { createPortal } from "react-dom";
 import { useHomeAssistant, type HomeAssistant } from "./homeassistant";
 
@@ -121,7 +122,8 @@ function Trend({log,now}:{log:ReturnType<typeof readLog>;now:number}) {
 }
 export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: {now:number;free:boolean;ringing:boolean} }) {
   const ha = useHomeAssistant();
-  const e = ha?.state.entities;
+  const display = useSilviaDisplay(!!kitchen && !ha);
+  const e = ha?.state.entities ?? display;
   const state = e?.[plug]?.s;
   const on = state === "on";
   const online = on || state === "off";
@@ -143,11 +145,18 @@ export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: 
   const showTimer = quick && on && active && Number.isFinite(finish);
   const log = readLog(e?.["sensor.silvia_verlauf"]?.s);
   const event = log.points[log.points.length-1];
-  const pump = on && w>=30 && w<=80 && event?.kind==="p" && event.time>=since && event.time<=now+2000 ? event.time : 0;
+  const pump = on && event?.kind==="p" && event.time>=since && event.time<=now+2000 ? event.time : 0;
+  const [offset,setOffset]=useState(0);
+  useEffect(()=>{
+    try {
+      const n=Number(localStorage.getItem("silvia:offset"));
+      if(Number.isInteger(n) && n>=0 && n<=8)setOffset(n);
+    }catch{}
+  },[]);
   const [manual,setManual] = useState(0);
   const [ignored,setIgnored] = useState(0);
   const [stopped,setStopped] = useState<number|null>(null);
-  const shot = manual || (pump>ignored && now-pump<120000 ? pump : 0);
+  const shot = manual || (pump>ignored && now-pump<120000 ? pump-offset*1000 : 0);
   const [tick,setTick] = useState(Date.now);
   useEffect(()=>{
     if(!open || !shot)return;
@@ -199,7 +208,12 @@ export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: 
   const valid = cycle >= since + warmupMs && age >= 0 && w >= 0 && w < 10;
   const windowOpen = valid && age >= wait && age < wait + windowSeconds;
   const timing = valid && age < wait + windowSeconds;
+  // Initial estimates derived from the observed stable idle cycles (Dec 28).
+  const heatingAge = cycle<0 ? Math.floor((now+cycle)/1000) : -1;
+  const predicted = heatingAge>=0 && heatingAge<45 && w>=800 ? 45-heatingAge+wait :
+    valid && !timing && age<840 ? 840-age+45+wait : 0;
   const cycleText = !Number.isFinite(cycle) || !Number.isFinite(w) ? "Zyklusdaten fehlen" :
+    predicted ? "Bezug in ca. "+clock(predicted) :
     w >= 800 ? "Heizt · Zyklus läuft" :
     !valid ? "Warte auf kurzen Heizzyklus" :
     age < wait ? "Bezugsfenster in " + (wait-age) + " s" :
@@ -261,7 +275,7 @@ export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: 
   }
   const [hasBridge, setHasBridge] = useState(false);
   useEffect(() => setHasBridge(Boolean(window.HaBridge)), []);
-  const offline = hasBridge ? "Offline" : "Stoppuhr";
+  const offline = hasBridge || kitchen ? "Offline" : "Stoppuhr";
   const status = !online ? offline : !on ? "Aus" : w >= 800 ? "Heizt" : w >= 30 && w <= 80 ? "Pumpe?" : "Ein";
   const lastTap = useRef(-Infinity);
   if (quick && !hasBridge && !ha) return null;
@@ -305,14 +319,15 @@ export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: 
           <section className="sv-power">
             <div><small>Steckdose {on?"ein":"aus"}{on && since>0 && since<=now ? " · seit "+Math.floor((now-since)/60000)+" Min." : ""}</small>
               <strong>{watts}</strong></div>
-            <button disabled={!!pending} onClick={()=>on ? send("turn_off") : setConfirm(!confirm)}>
+            {ha ? <button disabled={!!pending} onClick={()=>on ? send("turn_off") : setConfirm(!confirm)}>
               {on?"Ausschalten":confirm?"Abbrechen":"Einschalten"}
-            </button>
+            </button> : <small>Nur Anzeige</small>}
           </section>
           {warmup && <>
           <section className={"sv-guide "+(shot?"brewing":windowOpen?"ready":"")}>
             <small>{shot ? manual?"Manuelle Stoppuhr":"Pumpe erkannt · geschätzt" : "Nur im Brühmodus · Schätzung"}</small>
-            <h3>{shot?"Bezugszeit":left>0?"Vorwärmen":windowOpen?"Jetzt beziehen":timing?"Noch warten":cycleText}</h3>
+            <h3>{shot?"Bezugszeit":left>0?"Vorwärmen":windowOpen?"Jetzt beziehen":timing?"Noch warten":predicted?"Bezug in ca.":cycleText}</h3>
+            {!shot && !left && predicted>0 && <strong>{clock(predicted)}</strong>}
             {(shot || timing || left>0) ? <strong>{clock(shot?elapsed:left>0?Math.ceil(left/1000):windowOpen?wait+windowSeconds-age:wait-age)}</strong> : null}
             {!shot && <small>{left>0?"bis zur Vorwärmzeit":timing?(windowOpen?"im Bezugsfenster":"bis zum Bezugsfenster"):"20 Min. Vorwärmzeit erreicht"}{valid?" · Heizende vor "+clock(age):""}</small>}
             <button onClick={tapShot}>{shot?"Uhr stoppen":"Stoppuhr starten"}</button>
@@ -329,12 +344,19 @@ export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: 
               try { localStorage.setItem("silvia:wait",String(n)); } catch { /* nur Sitzung */ }
             }}>{n} s</button>)}</div>
           </section>}
+          {on && <section className="sv-time">
+            <label>Startkorrektur · +{offset} s
+              <input style={{width:"100%"}} type="range" min="0" max="8" value={offset}
+                onChange={ev=>{const n=Number(ev.target.value);setOffset(n);try{localStorage.setItem("silvia:offset",String(n));}catch{}}}/>
+            </label>
+            <p className="sv-note">Nur für den automatischen Start auf diesem Gerät. Bei verspäteter Erkennung Sekunden hinzufügen.</p>
+          </section>}
           {confirm && !on && <section className="sv-confirm">
             Nur vor Ort und beaufsichtigt einschalten. Wasserstand und Schalter geprüft?
             <button disabled={!!pending} onClick={()=>send("turn_on")}>Jetzt einschalten</button>
           </section>}
           {!warmup && <small>Wattwerte können verzögert sein.</small>}
-          {on && <section className="sv-time">
+          {on && ha && <section className="sv-time">
             <b>Automatisch ausschalten</b>
             {active || countdown?.s==="paused" ?
               <div><span>{active && Number.isFinite(finish) ? "In "+clock((finish-now)/1000) : active?"Timer aktiv":"Pausiert"}</span>
