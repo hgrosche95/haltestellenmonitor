@@ -6,7 +6,7 @@ Der Fortschritt rechnet ab Einschalten der Steckdose mit 20 Minuten für einen K
 
 ## Heizzyklus und Pumpenzeit
 
-In Home Assistant zwei Template-Sensoren ohne Einheit in dieser Reihenfolge erstellen. Der Verlauf hält die letzten 18 Zustandswechsel (h Heizung, p Pumpe, m Zwischenwert, i Leerlauf, x aus oder unklar) mit Unixzeit und zwei Tageszählern. Neustarts oder mehr als 18 Wechsel können den sichtbaren Verlauf verkürzen. Keine rückwirkende Erfassung. Auch Leerbezüge zählen. Der erste gemeldete Pumpenwert bestimmt den Start, die Zeit bis zur ersten Meldung bleibt unbekannt. Gleichzeitiges Heizen kann Pumpenläufe verdecken oder verkürzt erscheinen lassen.
+In Home Assistant zwei Template-Sensoren ohne Einheit in dieser Reihenfolge erstellen. Der Verlauf hält die letzten 18 Zustandswechsel (h Heizung, p Pumpe, m Zwischenwert, i Leerlauf, x aus oder unklar) mit Unixzeit und Tageszählern. Neustarts oder mehr als 18 Wechsel können den sichtbaren Verlauf verkürzen. Keine rückwirkende Erfassung. Erst das Ende eines Pumpensignals zählt. 1–8 Sekunden gelten als vermuteter Leerbezug, 15–45 als Kaffee, alle übrigen und abgebrochene als unklar. Die drei Zähler im dritten Feld sind durch Kommas getrennt. Die persönliche Startkorrektur beeinflusst nur die Anzeige. Der erste gemeldete Pumpenwert bestimmt den Start, die Zeit bis zur ersten Meldung bleibt unbekannt. Gleichzeitiges Heizen kann Pumpenläufe verdecken oder verkürzt erscheinen lassen.
 
 ### Silvia Verlauf
 
@@ -22,11 +22,27 @@ In Home Assistant zwei Template-Sensoren ohne Einheit in dieser Reihenfolge erst
 {% set prevkind = log[-1][-1:] if log else '' %}
 {% set combined = 1080 <= w <= 1180 and 4750 <= ma <= 5150 %}
 {% set pumping = 30 <= w <= 80 or combined or (prevkind == 'p' and 1075 <= w <= 1180 and ma >= 4700) %}
-{% set kind = 'x' if sw != 'on' or w < 0 else 'p' if pumping else 'h' if 800 <= w <= 1090 else 'i' if w < 10 else 'm' if 80 < w < 800 else 'x' %}
+{% set kind = 'x' if sw != 'on' or w < 0 else 'p' if pumping else 'h' if 800 <= w <= 1090 else 'i' if w < 10 else 'm' if 80 < w < 800 or 10 <= w < 30 else 'x' %}
 {% set change = not log or log[-1][-1:] != kind %}
 {% set t = as_timestamp(now())|int %}
 {% set entries = (log + ([t|string ~ kind] if change else []))[-18:] %}
-{{ day }}|{{ (prev[1]|int(0) if same else 0) + (1 if change and kind == 'h' else 0) }}|{{ (prev[2]|int(0) if same else 0) + (1 if change and kind == 'p' else 0) }}|{{ entries|join(',') }}
+{% set counts = prev[2].split(',') if same else [] %}
+{% set shots = counts[0]|int(0) if counts|length == 3 else 0 %}
+{% set flushes = counts[1]|int(0) if counts|length == 3 else 0 %}
+{% set other = counts[2]|int(0) if counts|length == 3 else 0 %}
+{% if change and prevkind == 'p' %}
+  {% set seconds = t - log[-1][:-1]|int(0) %}
+  {% if sw != 'on' or w < 0 %}
+    {% set other = other + 1 %}
+  {% elif 1 <= seconds <= 8 %}
+    {% set flushes = flushes + 1 %}
+  {% elif 15 <= seconds <= 45 %}
+    {% set shots = shots + 1 %}
+  {% else %}
+    {% set other = other + 1 %}
+  {% endif %}
+{% endif %}
+{{ day }}|{{ (prev[1]|int(0) if same else 0) + (1 if change and kind == 'h' else 0) }}|{{ shots }},{{ flushes }},{{ other }}|{{ entries|join(',') }}
 ```
 
 ### Silvia Heizzyklus
@@ -48,7 +64,7 @@ In Home Assistant zwei Template-Sensoren ohne Einheit in dieser Reihenfolge erst
 {% endif %}
 ```
 
-Nach 20 Minuten gilt das erste passende Heizende. Die 30 Sekunden Bezugsfenster ab 30, 60 oder 90 Sekunden Wartezeit sind eine Schätzung, nach Dampfbezug nicht verwenden. Die Küche öffnet den Assistenten einmal je Einschaltzeit, wenn die Rezeptliste 30 Sekunden unberührt ist und kein Timer läuft oder pausiert. Ein klingelnder Timer hat Vorrang.
+Nach 20 Minuten Vorwärmen zählt das letzte passende Heizende seit dem Einschalten. Bei erkanntem Leerbezug und laufender Heizung wird zunächst mit 60 Sekunden Heizdauer gerechnet. Maßgeblich für Grün ist das erkannte Heizende. Die 30 Sekunden Bezugsfenster ab 30, 60 oder 90 Sekunden Wartezeit sind eine Schätzung, nach Dampfbezug nicht verwenden. Die Küche öffnet den Assistenten einmal je Einschaltzeit, wenn die Rezeptliste 30 Sekunden unberührt ist und kein Timer läuft oder pausiert. Ein klingelnder Timer hat Vorrang.
 
 ## Wochenplan
 

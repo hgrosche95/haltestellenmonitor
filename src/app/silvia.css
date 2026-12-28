@@ -101,6 +101,9 @@ button.sv-launch.sv-on {background:#f4c25b}
 .sv-trend svg {display:block;width:100%;margin:8px 0}
 .sv-trend summary {padding:12px 0;cursor:pointer}
 .sv-trend details {margin-top:8px;border-top:1px solid #dfd5c9}
+.sv-trend .sv-counts {display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 10px}
+.sv-counts span {font-size:13px;text-align:center;padding:8px 0;background:#efe6d9;border-radius:12px}
+.sv-counts b {display:block;font-size:23px}
 .sv-wide .sv-power {padding:8px 14px}
 .sv-wide .sv-power strong {font-size:22px}
 .sv-wide .sv-guide {grid-row:2}

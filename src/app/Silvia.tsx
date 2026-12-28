@@ -89,13 +89,17 @@ function readLog(raw?:string) {
   const [,heats,pumps,events] = (raw??"").split("|");
   const points = (events??"").split(",").filter(v=>/^\d{10}[himpx]$/.test(v))
     .map(v=>({time:Number(v.slice(0,-1))*1000,kind:v.slice(-1)}));
-  return {heats,pumps,points};
+  const counts=pumps?.split(",");
+  const stats=counts?.length===3 ? counts : null;
+  const lastPump=points.map(p=>p.kind).lastIndexOf("p");
+  const start=points[lastPump], end=points[lastPump+1];
+  const seconds=start && end ? (end.time-start.time)/1000 : 0;
+  const flush=seconds>=1 && seconds<=8 && end.kind!=="x";
+  const label=flush?"Vermutlicher Leerbezug":seconds>=15 && seconds<=45 && end.kind!=="x"?"Vermutlicher Kaffee":"Pumpensignal";
+  return {heats,stats,points,seconds,flush,label,end};
 }
 
 function Trend({log,now}:{log:ReturnType<typeof readLog>;now:number}) {
-  const lastPump = log.points.map(p=>p.kind).lastIndexOf("p");
-  const end = log.points[lastPump+1];
-  const duration = lastPump>=0 && end && end.kind!=="x" ? (end.time-log.points[lastPump].time)/1000 : 0;
   const pos=(t:number)=>Math.max(0,Math.min(360,360+(t-now)/5000));
   const time=(t:number)=>new Date(t).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
   return <section className="sv-time sv-trend">
@@ -112,10 +116,13 @@ function Trend({log,now}:{log:ReturnType<typeof readLog>;now:number}) {
         {[0,1,2,3].map(i=><text key={i} fontSize="13" fill="#624f42" x={120*i} y="107" textAnchor={i===0?"start":i===3?"end":"middle"}>{time(now-(3-i)*600000)}</text>)}
       </svg>
       <small><b style={{color:"#985110"}}>■ Heizung</b>　<b style={{color:"#624299"}}>■ Pumpe</b></small>
-      {duration>0 && duration<=120 && <p>Letztes Pumpensignal · ca. {duration} s</p>}
+      {log.seconds>0 && log.seconds<=120 && <p>{log.label} · ca. {log.seconds} s</p>}
       <details><summary>Tagesstatistik</summary>
-        {log.heats} Heizphasen · {log.pumps} Pumpenstarts
-        <br/><small>Inklusive möglicher Leerbezüge</small>
+        {log.stats ? <>
+          <div className="sv-counts">{["Kaffee","Leerbezüge","Unklar"].map((name,i)=>
+            <span key={name}><b>{log.stats![i]}</b>{name}</span>)}</div>
+          <small>{log.heats} Heizphasen · Schätzung nach Pumpendauer</small>
+        </> : <small>Noch keine aufgeschlüsselten Daten</small>}
       </details>
     </> : <p>Warte auf Verlaufsdaten</p>}
   </section>;
@@ -205,20 +212,25 @@ export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: 
   }, []);
   const cycle = Number(e?.["sensor.silvia_heizzyklus"]?.s) * 1000;
   const age = Math.floor((now-cycle)/1000);
-  const valid = cycle >= since + warmupMs && age >= 0 && w >= 0 && w < 10;
+  const valid = cycle >= since && age >= 0 && w >= 0 && w < 10 && warmup;
   const windowOpen = valid && age >= wait && age < wait + windowSeconds;
   const timing = valid && age < wait + windowSeconds;
-  // Initial estimates derived from the observed stable idle cycles (Dec 28).
+  // Only a measured heating edge can open the green window.
   const heatingAge = cycle<0 ? Math.floor((now+cycle)/1000) : -1;
-  const predicted = heatingAge>=0 && heatingAge<45 && w>=800 ? 45-heatingAge+wait :
+  const afterFlush = log.flush && log.end.time>=since && now-log.end.time<120000 && cycle<log.end.time;
+  const estimateHeat = afterFlush ? 60 : 45;
+  const predicted = heatingAge>=0 && heatingAge<90 && w>=800 ? Math.max(0,estimateHeat-heatingAge)+wait :
     valid && !timing && age<840 ? 840-age+45+wait : 0;
+  const context = afterFlush ? (w>=800 ? "Leerbezug · heizt nach" : "Leerbezug · warte auf Heizung") :
+    w>=800 ? "Heizt" : "Nächstes Fenster";
   const cycleText = !Number.isFinite(cycle) || !Number.isFinite(w) ? "Zyklusdaten fehlen" :
-    predicted ? "Bezug in ca. "+clock(predicted) :
+    predicted ? (afterFlush?"Leerbezug · ":"")+"Bezug in ca. "+clock(predicted) :
+    afterFlush ? context :
     w >= 800 ? "Heizt · Zyklus läuft" :
-    !valid ? "Warte auf kurzen Heizzyklus" :
+    !valid ? "Ab Heizstart ca. "+clock(45+wait)+" bis zum Fenster" :
     age < wait ? "Bezugsfenster in " + (wait-age) + " s" :
     windowOpen ? "Bezugsfenster · noch " + (wait+windowSeconds-age) + " s" :
-    "Fenster vorbei · nächster Zyklus folgt";
+    "Heizstart erwartet · dann ca. "+clock(45+wait);
   const left = Math.max(0, since + warmupMs - now);
   const earlyStop = active && automation && finish < since + warmupMs;
   const progress = pump && shot ? <div className="sv-warm">Pumpe · ca. {clock(Math.max(0,(now-shot)/1000))}</div> : warmup && (
@@ -327,7 +339,7 @@ export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: 
           </section>
           {warmup && <>
           <section className={"sv-guide "+(shot?"brewing":windowOpen?"ready":"")}>
-            <small>{shot ? manual?"Manuelle Stoppuhr":"Pumpe erkannt · geschätzt" : "Nur im Brühmodus · Schätzung"}</small>
+            <small>{shot ? manual?"Manuelle Stoppuhr":"Pumpe erkannt · geschätzt" : predicted && !left ? context+" · Schätzung" : "Nur im Brühmodus · Schätzung"}</small>
             <h3>{shot?"Bezugszeit":left>0?"Vorwärmen":windowOpen?"Jetzt beziehen":timing?"Noch warten":predicted?"Bezug in ca.":cycleText}</h3>
             {!shot && !left && predicted>0 && <strong>{clock(predicted)}</strong>}
             {(shot || timing || left>0) ? <strong>{clock(shot?elapsed:left>0?Math.ceil(left/1000):windowOpen?wait+windowSeconds-age:wait-age)}</strong> : null}
