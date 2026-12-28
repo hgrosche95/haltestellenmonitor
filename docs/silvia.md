@@ -18,7 +18,11 @@ In Home Assistant zwei Template-Sensoren ohne Einheit in dieser Reihenfolge erst
 {% set log = prev[3].split(',') if prev|length == 4 else [] %}
 {% set w = states('sensor.kuche_kaffeemaschine_silvia_leistung')|float(-1) %}
 {% set sw = states('switch.kuche_kaffeemaschine_silvia') %}
-{% set kind = 'x' if sw != 'on' or w < 0 else 'h' if 800 <= w <= 1090 else 'p' if 30 <= w <= 80 else 'i' if w < 10 else 'm' if 80 < w < 800 else 'x' %}
+{% set ma = states('sensor.kuche_kaffeemaschine_silvia_stromstarke')|float(-1) %}
+{% set prevkind = log[-1][-1:] if log else '' %}
+{% set combined = 1080 <= w <= 1180 and 4750 <= ma <= 5150 %}
+{% set pumping = 30 <= w <= 80 or combined or (prevkind == 'p' and 1075 <= w <= 1180 and ma >= 4700) %}
+{% set kind = 'x' if sw != 'on' or w < 0 else 'p' if pumping else 'h' if 800 <= w <= 1090 else 'i' if w < 10 else 'm' if 80 < w < 800 else 'x' %}
 {% set change = not log or log[-1][-1:] != kind %}
 {% set t = as_timestamp(now())|int %}
 {% set entries = (log + ([t|string ~ kind] if change else []))[-18:] %}
@@ -95,3 +99,31 @@ actions:
             target:
               entity_id: timer.silvia_abschaltung
 ```
+
+## Fully Kiosk
+
+Ohne Android-Brücke fragt nur die Küchenansicht den letzten Stand bei /api/silvia ab. Schalten und Wochenplan bleiben lokal in der Android-App. Die Anzeige benötigt den normalen App-Zugang. Bei laufender Maschine aktualisiert Home Assistant den Stand bei Phasenwechseln und alle 30 Sekunden, die Küche liest ihn etwa alle 2 Sekunden. Bei ausgeschalteter Maschine verfällt der Stand. Keine HA-Zugangsdaten an Vercel senden.
+
+REST-Befehl in configuration.yaml. SECRET durch den hexadezimalen HMAC-SHA256 über silvia-write-v1 mit ACCESS_KEY als Schlüssel ersetzen. Bei Schlüsselwechsel neu einrichten. Siehe silvia-anzeige.json für die Automation.
+
+```yaml
+rest_command:
+  silvia_anzeige:
+    url: "https://haltestellenmonitorapp.vercel.app/api/silvia"
+    method: POST
+    headers:
+      authorization: "Bearer SECRET"
+    content_type: "application/json"
+    timeout: 8
+    payload: >-
+      {{ dict(
+        state=states('switch.kuche_kaffeemaschine_silvia'),
+        watts=states('sensor.kuche_kaffeemaschine_silvia_leistung')|float(-1),
+        since=states('sensor.silvia_einschaltzeit')|int(0),
+        cycle=states('sensor.silvia_heizzyklus')|int(0),
+        log=states('sensor.silvia_verlauf'),
+        stamp=(as_timestamp(now())*1000)|int
+      ) | to_json }}
+```
+
+Der kombinierte Start ist eine Schätzung aus Strom und Leistung dieser Steckdose. Bei gleichzeitigem Heizen kann er ausbleiben oder falsch auslösen. Korrektur 0–8 Sekunden pro Gerät. Die Prognose im Leerlauf nutzt 14 Minuten Heizpause und 45 Sekunden Heizen aus dem Verlauf vom 28.12. Sie wird durch tatsächliche Signale ersetzt. Nach Dampfbezug und bei anderen Lasten nicht als Temperaturmessung verwenden.

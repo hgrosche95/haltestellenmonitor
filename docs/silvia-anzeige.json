@@ -1,0 +1,36 @@
+{
+  "alias": "Silvia Küchenanzeige",
+  "mode": "restart",
+  "triggers": [
+    {
+      "trigger": "state",
+      "entity_id": [
+        "sensor.silvia_verlauf",
+        "sensor.silvia_heizzyklus",
+        "sensor.silvia_einschaltzeit",
+        "switch.kuche_kaffeemaschine_silvia"
+      ]
+    },
+    {
+      "trigger": "time_pattern",
+      "seconds": "/30",
+      "id": "heartbeat"
+    }
+  ],
+  "conditions": [
+    {
+      "condition": "template",
+      "value_template": "{{ trigger is not defined or trigger.id | default('') != 'heartbeat' or is_state('switch.kuche_kaffeemaschine_silvia','on') }}"
+    }
+  ],
+  "actions": [
+    {
+      "delay": {
+        "milliseconds": 350
+      }
+    },
+    {
+      "action": "rest_command.silvia_anzeige"
+    }
+  ]
+}

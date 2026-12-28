@@ -8,6 +8,8 @@ import { NextResponse, type NextRequest } from "next/server";
 const COOKIE = "hm_key";
 
 export function middleware(req: NextRequest) {
+  // The ingestion route validates its own write-only credential.
+  if (req.nextUrl.pathname === "/api/silvia" && req.method === "POST") return NextResponse.next();
   const key = process.env.ACCESS_KEY;
   if (!key) return NextResponse.next();
 
