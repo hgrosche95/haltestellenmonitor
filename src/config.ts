@@ -290,15 +290,15 @@ export const HOME_ASSISTANT = {
  */
 export const FLOOR_PLAN = {
   zones: [
-    { room: "Büro", label: "Büro", x: 948, y: 330 },
-    { room: "Wohnzimmer", label: "Wohnzimmer", x: 1250, y: 470 },
-    { room: "Küche", label: "Küche & Essen", x: 1300, y: 722 },
+    { room: "Büro", label: "Büro", x: 960, y: 371 },
+    { room: "Wohnzimmer", label: "Wohnzimmer", x: 1263, y: 435 },
+    { room: "Küche", label: "Küche & Essen", x: 1304, y: 722 },
     { room: "Schlafzimmer", label: "Schlafzimmer", x: 770, y: 716 },
   ],
   lamps: [
     // match: Teile des Gerätenamens aus Google Home (klein geschrieben)
-    { match: ["decke", "wohnzimmer lampe", "wohnzimmerlampe"], room: "Wohnzimmer", x: 1214, y: 300, icon: "pendant" as const },
-    { match: ["led", "leiste", "strip"], room: "Wohnzimmer", x: 1365, y: 260, icon: "strip" as const },
+    { match: ["decke", "wohnzimmer lampe", "wohnzimmerlampe"], room: "Wohnzimmer", x: 1294, y: 245, icon: "pendant" as const },
+    { match: ["led", "leiste", "strip"], room: "Wohnzimmer", x: 1398, y: 325, icon: "strip" as const },
     { match: ["schlafzimmer"], room: "Schlafzimmer", x: 575, y: 690, icon: "pendant" as const },
     { match: ["lampe büro"], room: "Büro", x: 1035, y: 247, icon: "pendant" as const },
     { match: ["spiegel"], room: "Bad", x: 1000, y: 720, icon: "pendant" as const },

@@ -1,4 +1,5 @@
 "use client";
+import { Apartment } from "./Apartment";
 import { Air } from "./Air";
 import { HeatStep } from "./HeatStep";
 import { setRoom } from "@/app/heating";
@@ -1000,43 +1001,16 @@ function FloorPlan({
             </clipPath>
           ))}
         </defs>
-        <path className="w-floor hall" d="M795 188H1452V420H1548L1622 830H500V535H795Z" />
-        {Object.values(ROOM_SHAPES).map((d) => (
-          <path key={d} className="w-floor" d={d} />
-        ))}
+        <Apartment dark={dark} />
         {[...glows, ...lit].map((g) => (
           <rect key={g.id} className={`w-glow${g.on ? "" : " off"}`} x={VX} y={VY} width={VW} height={VH} fill={`url(#${g.id})`} clipPath={`url(#fp-clip-${norm(g.room)})`} />
         ))}
-        {/* nur die großen Möbel als feine Linien (nach Floorplanner-Vorlage und Fotos) */}
-        <g className="w-furniture">
-          <rect x="800" y="200" width="58" height="92" rx="4" />
-          <rect x="800" y="298" width="58" height="92" rx="4" />
-          <rect x="510" y="630" width="110" height="160" rx="10" />
-          <path d="M518 666H612" />
-          <rect x="862" y="628" width="42" height="192" rx="3" />
-          <path d="M1103 216h76v124h58v80h-134z" />
-          <ellipse cx="1217" cy="287" rx="24" ry="47" />
-          <rect x="1375" y="262" width="36" height="138" rx="3" />
-          <rect x="1097" y="598" width="221" height="74" rx="6" />
-          <rect x="1198" y="770" width="188" height="50" rx="5" />
-          <path d="M1580 600L1615 790L1585 795L1551 605Z" />
-          <path d="M1545 627L1572 777L1498 790L1471 640Z" />
-        </g>
         {/* Heizkörper: ein Strich, der glüht, solange er heizt */}
         {FLOOR_PLAN.radiators.map((r) => {
           const hot = (room(r.room)?.heatingPower ?? 0) > 0;
           const y = r.y + r.h / 2;
           return <path key={r.room} className={`w-rad${hot ? " hot" : ""}`} d={`M${r.x + 10} ${y}H${r.x + r.w - 10}`} />;
         })}
-        <path className="w-planned" d="M1100 210V420M815 440H1080" />
-        <g className="w-walls">
-          <path d="M795 188H1452V420H1548L1622 830H500V535H795Z" />
-          <path d="M500 622H770M850 622H905V830M905 580V622M905 580H970M1045 580H1095V830" />
-        </g>
-        <rect className="w-pillar" x="1090" y="430" width="20" height="20" rx="3" />
-        <rect className="w-pillar" x="1358" y="418" width="190" height="20" rx="4" />
-        {/* Kaminofen */}
-        <rect className="w-pillar" x="1396" y="449" width="46" height="46" rx="6" />
         {/* Fenster und Balkontüren als Rahmen in der Wand; offenes Fenster blau */}
         {WINDOWS.map((w) => {
           const open = state(w.room) === "cool";
@@ -1048,9 +1022,12 @@ function FloorPlan({
             </g>
           );
         })}
-        <path className="w-balcony" d="M795 186V68H1452V186" />
-        <path className="w-door" d="M500 548V610" />
-        <path className="w-entry" d="M514 579h22m-8-8 8 8-8 8" />
+        {placed.some(p => p.icon === "strip" && p.d.on) && (
+          <path d="M1430 266V394" stroke="#fff1a7" strokeWidth="9" strokeLinecap="round" />
+        )}
+        {FLOOR_PLAN.zones.map(z => (
+          <path key={z.room} d={ROOM_SHAPES[z.room]} fill="transparent" style={{ cursor: "pointer" }} onClick={() => onRoom(z.room)} />
+        ))}
       </svg>
 
       {FLOOR_PLAN.zones.map((z) => {
@@ -1075,23 +1052,24 @@ function FloorPlan({
           </button>
         );
       })}
-      <span className="w-place" style={at(926, 598)}>
+      <span className="w-place" style={at(992, 684)}>
         Bad
       </span>
-      <span className="w-place" style={at(1100, 80)}>
+      <span className="w-place" style={at(1080, 122)}>
         Balkon
       </span>
+      <span className="w-place" style={at(922, 492)}>Flur</span>
       <div className="air-stack"><SolarTile /><Air dark={dark} /></div>
 
       {placed.map(({ d, x, y, icon }) => (
         <Lamp key={d.id} d={d} icon={icon} style={at(x, y)} onToggle={() => onToggle(d)} onLong={() => onLong(d)} />
       ))}
-      {/* Lampen ohne feste Stelle: in ihren Raum, unter den Raumnamen */}
+      {/* Lampen ohne feste Stelle: im zugehörigen Raum platzieren */}
       {unplaced.map((d) => {
         const zone = FLOOR_PLAN.zones.find((z) => z.room === zoneOfLamp(d)) ?? FLOOR_PLAN.zones[1];
         const i = unplaced.filter((u) => zoneOfLamp(u) === zone.room).indexOf(d);
         return (
-          <Lamp key={d.id} d={d} icon="pendant" style={at(zone.x - 40 + i * 100, zone.y + 140)} onToggle={() => onToggle(d)} onLong={() => onLong(d)} />
+          <Lamp key={d.id} d={d} icon="pendant" style={zone.room === "Wohnzimmer" ? at(1164, 246 + i * 86) : at(zone.x - 40 + i * 100, zone.y + 140)} onToggle={() => onToggle(d)} onLong={() => onLong(d)} />
         );
       })}
     </div>
