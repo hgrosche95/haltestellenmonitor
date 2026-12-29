@@ -1080,12 +1080,6 @@
   width: 100%;
   height: 100%;
 }
-.w-floor {
-  fill: var(--floor);
-}
-.w-floor.hall {
-  fill: var(--floor-hall);
-}
 /* Zustand als Schimmer auf dem Boden: rot heizt, blau Fenster offen, gelb Licht */
 .w-glow {
   transition: opacity 0.7s ease;
@@ -1112,40 +1106,6 @@
 .w-glow-cool.end,
 .w-glow-light.end {
   stop-opacity: 0;
-}
-.w-furniture {
-  fill: none;
-  stroke: var(--furn-line);
-  stroke-width: 2.5;
-  stroke-linejoin: round;
-}
-.w-planned {
-  fill: none;
-  stroke: var(--furn-line);
-  stroke-width: 5;
-  stroke-linecap: round;
-  stroke-dasharray: 0 16;
-}
-.w-pillar {
-  fill: var(--wall);
-}
-.w-walls path {
-  fill: none;
-  stroke: var(--wall);
-  stroke-width: 7;
-  stroke-linejoin: miter;
-  stroke-linecap: square;
-}
-.w-door {
-  stroke: var(--floor-hall-solid);
-  stroke-width: 12;
-}
-.w-entry {
-  fill: none;
-  stroke: var(--muted);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .w-win rect {
   fill: var(--floor-hall-solid);
@@ -2005,13 +1965,7 @@
 }
 
 /* Balkon über der Wohnung: nur angedeutete Brüstung */
-.w-balcony {
-  fill: none;
-  stroke: var(--wall);
-  stroke-width: 4;
-  stroke-dasharray: 10 8;
-  opacity: 0.55;
-}
+
 /* Solar-Feld links über dem Flur */
 .w-solar {
   position: absolute;
@@ -2048,4 +2002,28 @@
 }
 .w-solar.on .w-solar-head svg {
   color: var(--hero);
+}
+
+.w-plan .w-place {
+  transform: translate(-50%, -50%);
+  color: #23332c;
+  font-weight: 750;
+  pointer-events: none;
+}
+.w-plan .w-zone-label {
+  align-items: center;
+  background: #fffdf9f5;
+  color: #1d302a;
+  min-width: 15%;
+  padding: calc(var(--u) * .45) calc(var(--u) * .7);
+}
+.dW[data-theme="dark"] .w-plan .w-zone-label {
+  background: #20372ff5;
+  color: #f4f2e7;
+}
+.dW[data-theme="dark"] .w-plan .w-place { color: #fffaf1; }
+
+.w-plan .w-lamp-dot {
+  width: max(44px, calc(var(--u) * 3.8));
+  height: max(44px, calc(var(--u) * 3.8));
 }
