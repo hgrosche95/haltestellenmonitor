@@ -153,16 +153,20 @@ export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: 
   const log = readLog(e?.["sensor.silvia_verlauf"]?.s);
   const event = log.points[log.points.length-1];
   const pump = on && event?.kind==="p" && event.time>=since && event.time<=now+2000 ? event.time : 0;
-  const [offset,setOffset]=useState(0);
+  const offsetKey=kitchen?"silvia:kitchen-offset-v2":"silvia:offset-v2";
+  const [offset,setOffset]=useState(5);
   useEffect(()=>{
     try {
-      const n=Number(localStorage.getItem("silvia:offset"));
-      if(Number.isInteger(n) && n>=0 && n<=8)setOffset(n);
+      const saved=localStorage.getItem(offsetKey);
+      const old=localStorage.getItem("silvia:offset");
+      const n=saved!==null ? Number(saved) : kitchen ? Number(old)+5 :
+        old===null || Number(old)===3 ? 5 : Number(old);
+      if(Number.isInteger(n) && n>=0 && n<=13)setOffset(n);
     }catch{}
-  },[]);
+  },[offsetKey]);
   const [manual,setManual] = useState(0);
   const [ignored,setIgnored] = useState(0);
-  const [stopped,setStopped] = useState<number|null>(null);
+  const [stopped,setStopped] = useState<{at:number;seconds:number}|null>(null);
   const shot = manual || (pump>ignored && now-pump<120000 ? pump-offset*1000 : 0);
   const [tick,setTick] = useState(Date.now);
   useEffect(()=>{
@@ -174,9 +178,15 @@ export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: 
   },[open,shot]);
   useEffect(()=>{if(!open || !online || !on){setManual(0);setStopped(null);}},[open,online,on]);
   const elapsed = Math.max(0,Math.floor((tick-shot)/1000));
+  const endedAt=log.end?.time??0;
+  const manualResult=stopped && now-stopped.at<10000 ? stopped.seconds : null;
+  const autoResult=endedAt-log.seconds*1000>Math.max(ignored,since) &&
+    log.seconds>=9 && log.seconds<=120 && now-endedAt<10000 && log.end?.kind!=="x"
+    ? log.seconds+offset : null;
+  const result=!shot && on ? manualResult??autoResult : null;
   function tapShot(){
     if(shot){
-      setStopped(Math.max(0,Math.floor((Date.now()-shot)/1000)));
+      setStopped({at:Date.now(),seconds:Math.max(0,Math.floor((Date.now()-shot)/1000))});
       setIgnored(Date.now());
       setManual(0);
     }else{
@@ -233,7 +243,8 @@ export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: 
     "Heizstart erwartet · dann ca. "+clock(45+wait);
   const left = Math.max(0, since + warmupMs - now);
   const earlyStop = active && automation && finish < since + warmupMs;
-  const progress = pump && shot ? <div className="sv-warm">Pumpe · ca. {clock(Math.max(0,(now-shot)/1000))}</div> : warmup && (
+  const progress = result!==null ? <div className="sv-warm">Letzter Bezug · ca. {clock(result)}</div> :
+    pump && shot ? <div className="sv-warm">Pumpe · ca. {clock(Math.max(0,(now-shot)/1000))}</div> : warmup && (
     <div className="sv-warm">
       <b>{left === 0 ? "Vorwärmzeit erreicht" : left < 60_000 ? "Noch unter 1 Min." :
         "Bereit in ca. " + Math.ceil(left / 60_000) + " Min."}</b>
@@ -340,13 +351,14 @@ export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: 
           {warmup && <>
           <section className={"sv-guide "+(shot?"brewing":windowOpen?"ready":"")}>
             <small>{shot ? manual?"Manuelle Stoppuhr":"Pumpe erkannt · geschätzt" : predicted && !left ? context+" · Schätzung" : "Nur im Brühmodus · Schätzung"}</small>
+            {result!==null ? <><h3>Letzter Bezug</h3><strong>{clock(result)}</strong><small>{manualResult!==null?"Manuell gestoppt":"Geschätzte Bezugszeit"}</small></> : <>
             <h3>{shot?"Bezugszeit":left>0?"Vorwärmen":windowOpen?"Jetzt beziehen":timing?"Noch warten":predicted?"Bezug in ca.":cycleText}</h3>
             {!shot && !left && predicted>0 && <strong>{clock(predicted)}</strong>}
             {(shot || timing || left>0) ? <strong>{clock(shot?elapsed:left>0?Math.ceil(left/1000):windowOpen?wait+windowSeconds-age:wait-age)}</strong> : null}
             {!shot && <small>{left>0?"bis zur Vorwärmzeit":timing?(windowOpen?"im Bezugsfenster":"bis zum Bezugsfenster"):"20 Min. Vorwärmzeit erreicht"}{valid?" · Heizende vor "+clock(age):""}</small>}
+            </>}
             <button onClick={tapShot}>{shot?"Uhr stoppen":"Stoppuhr starten"}</button>
             {earlyStop && left>0 && <small>Timer schaltet vorher aus</small>}
-            {!shot && stopped!==null && <small>Gestoppt bei {clock(stopped)}</small>}
           </section>
           <Trend log={log} now={now}/>
           </>}
@@ -360,8 +372,8 @@ export function Silvia({ quick = false, kitchen }: { quick?: boolean; kitchen?: 
           </section>}
           {on && <section className="sv-time">
             <label>Startkorrektur · +{offset} s
-              <input style={{width:"100%"}} type="range" min="0" max="8" value={offset}
-                onChange={ev=>{const n=Number(ev.target.value);setOffset(n);try{localStorage.setItem("silvia:offset",String(n));}catch{}}}/>
+              <input style={{width:"100%"}} type="range" min="0" max="13" value={offset}
+                onChange={ev=>{const n=Number(ev.target.value);setOffset(n);try{localStorage.setItem(offsetKey,String(n));}catch{}}}/>
             </label>
             <p className="sv-note">Nur für den automatischen Start auf diesem Gerät. Bei verspäteter Erkennung Sekunden hinzufügen.</p>
           </section>}

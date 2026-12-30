@@ -20,16 +20,33 @@ In Home Assistant zwei Template-Sensoren ohne Einheit in dieser Reihenfolge erst
 {% set sw = states('switch.kuche_kaffeemaschine_silvia') %}
 {% set ma = states('sensor.kuche_kaffeemaschine_silvia_stromstarke')|float(-1) %}
 {% set prevkind = log[-1][-1:] if log else '' %}
-{% set combined = 1080 <= w <= 1180 and 4750 <= ma <= 5150 %}
-{% set pumping = 30 <= w <= 80 or combined or (prevkind == 'p' and 1075 <= w <= 1180 and ma >= 4700) %}
-{% set kind = 'x' if sw != 'on' or w < 0 else 'p' if pumping else 'h' if 800 <= w <= 1090 else 'i' if w < 10 else 'm' if 80 < w < 800 or 10 <= w < 30 else 'x' %}
-{% set change = not log or log[-1][-1:] != kind %}
 {% set t = as_timestamp(now())|int %}
-{% set entries = (log + ([t|string ~ kind] if change else []))[-18:] %}
+{% set switch = states.switch.kuche_kaffeemaschine_silvia %}
+{% set armed = sw == 'on' and t - as_timestamp(switch.last_changed) >= 10 %}
+{% set combined = 1080 <= w <= 1180 and 4750 <= ma <= 5150 %}
+{% set pumping = armed and (30 <= w <= 80 or combined or (prevkind == 'p' and 1075 <= w <= 1180 and (ma >= 4700 or w > 1090))) %}
+{% set kind = 'x' if sw != 'on' or w < 0 else 'p' if pumping else 'h' if 800 <= w <= 1180 else 'i' if w < 10 or (not armed and w <= 80) else 'm' if w < 800 else 'x' %}
 {% set counts = prev[2].split(',') if same else [] %}
+{% set heats = prev[1]|int(0) if same else 0 %}
 {% set shots = counts[0]|int(0) if counts|length == 3 else 0 %}
 {% set flushes = counts[1]|int(0) if counts|length == 3 else 0 %}
 {% set other = counts[2]|int(0) if counts|length == 3 else 0 %}
+{# Bei kurzer Heizlücke den vorläufigen Abschluss wieder zurücknehmen. #}
+{% if same and kind == 'p' and prevkind == 'h' and log|length >= 2 and log[-2][-1:] == 'p' and t - log[-1][:-1]|int <= 6 %}
+  {% set duration = log[-1][:-1]|int - log[-2][:-1]|int %}
+  {% if 1 <= duration <= 8 %}
+    {% set flushes = [0,flushes-1]|max %}
+  {% elif 15 <= duration <= 45 %}
+    {% set shots = [0,shots-1]|max %}
+  {% else %}
+    {% set other = [0,other-1]|max %}
+  {% endif %}
+  {% set heats = [0,heats-1]|max %}
+  {% set log = log[:-1] %}
+  {% set prevkind = 'p' %}
+{% endif %}
+{% set change = prevkind != kind %}
+{% set entries = (log + ([t|string ~ kind] if change else []))[-18:] %}
 {% if change and prevkind == 'p' %}
   {% set seconds = t - log[-1][:-1]|int(0) %}
   {% if sw != 'on' or w < 0 %}
@@ -42,7 +59,7 @@ In Home Assistant zwei Template-Sensoren ohne Einheit in dieser Reihenfolge erst
     {% set other = other + 1 %}
   {% endif %}
 {% endif %}
-{{ day }}|{{ (prev[1]|int(0) if same else 0) + (1 if change and kind == 'h' else 0) }}|{{ shots }},{{ flushes }},{{ other }}|{{ entries|join(',') }}
+{{ day }}|{{ heats + (1 if change and kind == 'h' else 0) }}|{{ shots }},{{ flushes }},{{ other }}|{{ entries|join(',') }}
 ```
 
 ### Silvia Heizzyklus
@@ -118,7 +135,7 @@ actions:
 
 ## Fully Kiosk
 
-Ohne Android-Brücke fragt nur die Küchenansicht den letzten Stand bei /api/silvia ab. Schalten und Wochenplan bleiben lokal in der Android-App. Die Anzeige benötigt den normalen App-Zugang. Bei laufender Maschine aktualisiert Home Assistant den Stand bei Phasenwechseln und alle 30 Sekunden, die Küche liest ihn etwa alle 2 Sekunden. Bei ausgeschalteter Maschine verfällt der Stand. Keine HA-Zugangsdaten an Vercel senden.
+Ohne Android-Brücke fragt nur die Küchenansicht den letzten Stand bei /api/silvia ab. Schalten und Wochenplan bleiben lokal in der Android-App. Die Anzeige benötigt den normalen App-Zugang. Bei laufender Maschine aktualisiert Home Assistant den Stand bei Phasenwechseln und alle 30 Sekunden, die Küche liest ihn etwa jede Sekunde. Bei ausgeschalteter Maschine verfällt der Stand. Keine HA-Zugangsdaten an Vercel senden.
 
 REST-Befehl in configuration.yaml. SECRET durch den hexadezimalen HMAC-SHA256 über silvia-write-v1 mit ACCESS_KEY als Schlüssel ersetzen. Bei Schlüsselwechsel neu einrichten. Siehe silvia-anzeige.json für die Automation.
 
@@ -143,3 +160,5 @@ rest_command:
 ```
 
 Der kombinierte Start ist eine Schätzung aus Strom und Leistung dieser Steckdose. Bei gleichzeitigem Heizen kann er ausbleiben oder falsch auslösen. Korrektur 0–8 Sekunden pro Gerät. Die Prognose im Leerlauf nutzt 14 Minuten Heizpause und 45 Sekunden Heizen aus dem Verlauf vom 28.12. Sie wird durch tatsächliche Signale ersetzt. Nach Dampfbezug und bei anderen Lasten nicht als Temperaturmessung verwenden.
+
+Die ersten 10 Sekunden nach Einschalten zählen keine Pumpensignale. Heizlücken bis 6 Sekunden zwischen Pumpensignalen werden zusammengeführt. Automatische Zeiten bleiben Schätzungen. Die Startkorrektur beträgt in der Küche einmalig 5 Sekunden zusätzlich zum alten Wert, auf dem Handy standardmäßig 5 Sekunden (vorherige +3 werden auf +5 angepasst). Manuelle Zeiten bleiben unverändert.
