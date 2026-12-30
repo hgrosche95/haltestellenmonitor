@@ -10,6 +10,7 @@ export function useSilviaDisplay(enabled: boolean) {
     const tick=async()=>{
       if(document.hidden || busy || Date.now()<next) return;
       busy=true;
+      const started=Date.now();
       const controller=new AbortController();
       const timeout=setTimeout(()=>controller.abort(),7000);
       let delay=15000;
@@ -27,10 +28,10 @@ export function useSilviaDisplay(enabled: boolean) {
             "sensor.silvia_heizzyklus":value(item.cycle),
             "sensor.silvia_verlauf":value(item.log),
           });
-          if(item.state==="on")delay=2000;
+          if(item.state==="on")delay=1000;
         }
       }catch{if(active)setValues(undefined);delay=5000;}
-      finally{clearTimeout(timeout);busy=false;next=Date.now()+delay-100;}
+      finally{clearTimeout(timeout);busy=false;next=started+delay-50;}
     };
     const resume=()=>{next=0;void tick();};
     resume();
